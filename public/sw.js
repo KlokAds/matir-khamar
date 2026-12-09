@@ -119,7 +119,7 @@ async function cacheFirst(request) {
 
 /** Pages that are never kept: signing in and out, and answers meant only for now. */
 function keepable(url) {
-    return !/^\/(login|logout|register|two-factor|forgot-password|reset-password|user\/confirm|push|notifications|offline\/sync|up)\b/.test(
+    return !/^\/(login|logout|register|two-factor|forgot-password|reset-password|user\/confirm|push|notifications|offline\/sync|agent|up)\b/.test(
         url.pathname,
     );
 }

@@ -47,7 +47,8 @@ class KlokServer extends Server
 
     public int $defaultPaginationLength = 50;
 
-    protected array $tools = [
+    /** Every tool, also used by the in-app assistant to book a confirmed draft. */
+    public const TOOLS = [
         ListCostCenters::class,
         ListAccounts::class,
         ListParties::class,
@@ -60,4 +61,6 @@ class KlokServer extends Server
         AddStockMovement::class,
         CorrectEntry::class,
     ];
+
+    protected array $tools = self::TOOLS;
 }

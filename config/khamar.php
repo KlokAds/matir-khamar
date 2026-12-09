@@ -42,4 +42,19 @@ return [
     */
     'php_cli' => env('KHAMAR_PHP_CLI'),
 
+    /*
+    | The assistant (AI button, bottom right). Its thinking is done by Klok's hub, which runs the
+    | AI the owner logged in there (one connection for all his apps). url: the hub
+    | (https://hub.klokads.com); key: this app's key there (`klok app key add khamar`, shown
+    | once). Empty: the chat says the assistant is not connected yet and how to connect it.
+    */
+    'agent' => [
+        'url' => env('KLOK_APP_URL'),
+        'key' => env('KLOK_APP_KEY'),
+        // This app's MCP address the hub's AI reads through (default: this site's /mcp).
+        'mcp_url' => env('KLOK_APP_MCP_URL'),
+        // A question with no answer after this long is told as failed, with why and what to do.
+        'answer_seconds' => (int) env('KLOK_APP_ANSWER_SECONDS', 180),
+    ],
+
 ];

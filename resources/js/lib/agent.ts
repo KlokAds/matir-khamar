@@ -1,0 +1,308 @@
+import { reactive } from 'vue';
+import { toast } from 'vue-sonner';
+import { t } from '@/lib/i18n';
+
+/**
+ * The assistant chat behind the AI button (AgentWidget). Kept outside the component so the
+ * chat, an answer on its way and the open/minimized state live on while pages change.
+ * The server (AgentController) does all the work; this only shows and sends.
+ */
+export type AgentLine = {
+    account?: string;
+    account_type?: string;
+    cost_center?: string;
+    animal?: string;
+    debit?: number;
+    credit?: number;
+    memo?: string;
+};
+
+export type AgentDraft = {
+    id: string;
+    tool: string;
+    status: 'pending' | 'saved' | 'discarded' | 'undone' | 'expired';
+    title: string | null;
+    preview: {
+        type?: string;
+        date?: string;
+        description?: string;
+        party?: string;
+        amount?: number;
+        lines?: AgentLine[];
+        item?: {
+            name: string;
+            unit?: string;
+            mode?: string;
+            before?: { qty: number };
+            after?: { qty: number };
+        };
+        cancels?: string;
+    };
+    result: { number?: string; cancelled?: string } | null;
+    link: string | null;
+    can_undo: boolean;
+};
+
+export type AgentMessage = {
+    id: number;
+    role: 'user' | 'assistant' | 'note';
+    text: string;
+    choices: string[];
+    images: string[];
+    drafts: string[];
+    at: string | null;
+};
+
+type State = {
+    open: boolean;
+    loaded: boolean;
+    connected: boolean;
+    waiting: boolean;
+    sending: boolean;
+    unread: boolean;
+    messages: AgentMessage[];
+    drafts: Record<string, AgentDraft>;
+    busyDraft: string | null;
+};
+
+const OPEN_KEY = 'khamar-agent-open';
+
+function remembered(): boolean {
+    try {
+        return localStorage.getItem(OPEN_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+export const agent = reactive<State>({
+    open: remembered(),
+    loaded: false,
+    connected: true,
+    waiting: false,
+    sending: false,
+    unread: false,
+    messages: [],
+    drafts: {},
+    busyDraft: null,
+});
+
+let timer: number | undefined;
+
+function xsrf(): string {
+    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+
+    return match ? decodeURIComponent(match[1]) : '';
+}
+
+/** The first problem the server gave, said with its reason; the default when there is none. */
+async function problem(response: Response): Promise<string> {
+    try {
+        const body = await response.json();
+
+        if (body?.error?.why) {
+            return `${body.error.why} ${body.error.fix ?? ''}`.trim();
+        }
+
+        const first = body?.errors ? Object.values(body.errors)[0] : null;
+
+        if (Array.isArray(first) && first[0]) {
+            return String(first[0]);
+        }
+
+        if (body?.message) {
+            return String(body.message);
+        }
+    } catch {
+        // not JSON
+    }
+
+    return response.status === 419
+        ? t('পাতার মেয়াদ শেষ। পাতাটি একবার রিফ্রেশ করুন।')
+        : t('কাজটি হয়নি (:status)। একটু পরে আবার চেষ্টা করুন।', {
+              status: response.status,
+          });
+}
+
+function apply(data: {
+    connected: boolean;
+    waiting: boolean;
+    messages: AgentMessage[];
+    drafts: Record<string, AgentDraft>;
+}): void {
+    const lastBefore = agent.messages.at(-1)?.id;
+    agent.connected = data.connected;
+    agent.waiting = data.waiting;
+    agent.messages = data.messages;
+    agent.drafts = Array.isArray(data.drafts) ? {} : data.drafts;
+    agent.loaded = true;
+
+    const last = data.messages.at(-1);
+
+    if (!agent.open && last && last.id !== lastBefore && last.role !== 'user') {
+        agent.unread = true;
+    }
+
+    schedule();
+}
+
+async function call(
+    method: 'GET' | 'POST',
+    url: string,
+    body?: FormData,
+): Promise<boolean> {
+    let response: Response;
+
+    try {
+        response = await fetch(url, {
+            method,
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                ...(method === 'POST' ? { 'X-XSRF-TOKEN': xsrf() } : {}),
+            },
+            body,
+        });
+    } catch {
+        if (method === 'POST') {
+            toast.error(t('নেট নেই। নেট এলে আবার পাঠান, লেখা বাক্সেই থাকল।'));
+        }
+
+        return false;
+    }
+
+    if (!response.ok) {
+        if (method === 'POST') {
+            toast.error(await problem(response));
+        }
+
+        return false;
+    }
+
+    apply(await response.json());
+
+    return true;
+}
+
+/** Polls quickly while an answer is on its way, slowly while the chat is open, else not. */
+function schedule(): void {
+    window.clearTimeout(timer);
+
+    if (agent.waiting) {
+        timer = window.setTimeout(refresh, 2500);
+    } else if (agent.open) {
+        timer = window.setTimeout(refresh, 60000);
+    }
+}
+
+export async function refresh(): Promise<void> {
+    if (document.visibilityState === 'hidden' && !agent.waiting) {
+        schedule();
+
+        return;
+    }
+
+    await call('GET', '/agent/chat');
+}
+
+export function setOpen(open: boolean): void {
+    agent.open = open;
+
+    if (open) {
+        agent.unread = false;
+
+        if (!agent.loaded) {
+            void refresh();
+        }
+    }
+
+    try {
+        localStorage.setItem(OPEN_KEY, open ? '1' : '0');
+    } catch {
+        // private window: the chat just starts closed next time
+    }
+
+    schedule();
+}
+
+/** Sends the text and photos with the page the person is on. True when the server took it. */
+export async function send(text: string, photos: File[]): Promise<boolean> {
+    if (agent.sending || agent.waiting) {
+        return false;
+    }
+
+    const form = new FormData();
+    form.append('text', text);
+    form.append('page', `${location.pathname}${location.search}`.slice(0, 255));
+    photos.forEach((photo) => form.append('images[]', photo));
+
+    agent.sending = true;
+
+    try {
+        return await call('POST', '/agent/messages', form);
+    } finally {
+        agent.sending = false;
+    }
+}
+
+export async function startNew(): Promise<void> {
+    await call('POST', '/agent/new');
+}
+
+export async function draftAction(
+    draft: AgentDraft,
+    action: 'confirm' | 'discard' | 'undo',
+): Promise<void> {
+    agent.busyDraft = draft.id;
+
+    try {
+        const done = await call('POST', `/agent/drafts/${draft.id}/${action}`);
+
+        if (done && action === 'confirm') {
+            toast.success(t('খাতায় রাখা হয়েছে।'));
+        }
+    } finally {
+        agent.busyDraft = null;
+    }
+}
+
+/** A phone photo made small enough to send quickly (long side 1600px, JPEG). */
+export async function shrink(file: File): Promise<File> {
+    if (!file.type.startsWith('image/') || file.size < 600_000) {
+        return file;
+    }
+
+    try {
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        canvas
+            .getContext('2d')
+            ?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob(resolve, 'image/jpeg', 0.85),
+        );
+
+        return blob
+            ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', {
+                  type: 'image/jpeg',
+              })
+            : file;
+    } catch {
+        return file;
+    }
+}
+
+if (typeof window !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+        if (
+            document.visibilityState === 'visible' &&
+            (agent.open || agent.waiting)
+        ) {
+            void refresh();
+        }
+    });
+}

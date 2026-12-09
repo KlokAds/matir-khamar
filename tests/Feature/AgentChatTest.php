@@ -1,0 +1,283 @@
+<?php
+
+use App\Enums\Role;
+use App\Models\Account;
+use App\Models\AgentDraft;
+use App\Models\AgentMessage;
+use App\Models\AgentTurn;
+use App\Models\CostCenter;
+use App\Models\Item;
+use App\Models\JournalEntry;
+use App\Models\KlokToken;
+use App\Models\User;
+use Database\Seeders\KhamarSetupSeeder;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+
+beforeEach(function () {
+    Date::setTestNow('2026-12-10 10:00:00');
+    $this->seed(KhamarSetupSeeder::class);
+    Storage::fake('local');
+
+    config([
+        'khamar.agent.url' => 'https://hub.test',
+        'khamar.agent.key' => 'klokapp_testkey',
+        'khamar.require_two_factor' => false,
+    ]);
+
+    $this->owner = User::factory()->create(['role' => Role::Admin]);
+    $this->owner->forceFill(['is_super' => true])->save();
+    $this->manager = User::factory()->create(['role' => Role::Manager]);
+
+    $this->center = fn (string $code) => CostCenter::query()->where('code', $code)->firstOrFail();
+    $this->account = fn (string $code) => Account::byCode($code);
+
+    // The hub takes every question; what it was sent is kept for the checks.
+    $this->sent = [];
+    Http::fake(['hub.test/*' => function (HttpRequest $request) {
+        $this->sent[] = $request->data();
+
+        return Http::response(['turn_id' => $request->data()['turn_id'] ?? null, 'status' => 'queued'], 202);
+    }]);
+
+    // Asks a question as a user and returns the turn and its key, as the hub would get them.
+    $this->ask = function (User $user, string $text = 'aj biddut bill 1250 dilam nogod') {
+        $this->actingAs($user)->postJson('/agent/messages', ['text' => $text, 'page' => '/dashboard'])->assertOk();
+
+        return [AgentTurn::query()->latest('created_at')->firstOrFail(), end($this->sent)['mcp']['token']];
+    };
+
+    // The hub's AI calling a tool with the turn's key.
+    $this->tool = function (string $token, string $name, array $arguments = []): TestResponse {
+        return $this->withToken($token)->postJson('/mcp', [
+            'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call',
+            'params' => ['name' => $name, 'arguments' => (object) $arguments],
+        ]);
+    };
+
+    $this->expense = fn () => [
+        'form' => 'expense',
+        'date' => '2026-12-10',
+        'settle' => 'money',
+        'money_account_id' => ($this->account)('1100')->id,
+        'description' => 'বিদ্যুৎ বিল',
+        'lines' => [['account_id' => ($this->account)('5400')->id, 'cost_center_id' => ($this->center)('SHADHARON')->id, 'amount' => 1250]],
+    ];
+
+    // The hub's signed answer.
+    $this->answer = function (AgentTurn $turn, array $body): TestResponse {
+        $json = json_encode(['turn_id' => $turn->id, 'status' => 'done', ...$body]);
+
+        return $this->call('POST', '/agent/callback', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_KLOK_SIGNATURE' => 'sha256='.hash_hmac('sha256', $json, 'klokapp_testkey'),
+        ], $json);
+    };
+});
+
+it('sends the question to the hub with the person, a one-turn key and the farm instructions', function () {
+    [$turn] = ($this->ask)($this->manager);
+
+    $body = end($this->sent);
+    expect($body['scope'])->toBe('khamar')
+        ->and($body['user']['id'])->toBe((string) $this->manager->id)
+        ->and($body['user']['kind'])->toBe('team')
+        ->and($body['messages'][0])->toBe(['role' => 'user', 'text' => 'aj biddut bill 1250 dilam nogod'])
+        ->and($body['mcp']['token'])->toStartWith('kagent_')
+        ->and($body['mcp']['url'])->toEndWith('/mcp')
+        ->and($body['callback'])->toEndWith('/agent/callback')
+        ->and($body['instructions'])->toContain('DRAFT')->toContain($this->manager->name);
+
+    // Only the hash of the key is kept.
+    expect($turn->token_hash)->toBe(hash('sha256', $body['mcp']['token']));
+    Http::assertSent(fn (HttpRequest $r) => $r->hasHeader('Authorization', 'Bearer klokapp_testkey'));
+});
+
+it('calls the owner "owner" and his team "team"', function () {
+    ($this->ask)($this->owner);
+    expect(end($this->sent)['user']['kind'])->toBe('owner');
+});
+
+it('makes a draft, never an entry, when the AI asks to book', function () {
+    [, $token] = ($this->ask)($this->manager);
+    $before = JournalEntry::query()->count();
+
+    $result = ($this->tool)($token, 'add_entry', ($this->expense)())->assertOk()->json('result.structuredContent');
+
+    expect($result['saved'])->toBeFalse()
+        ->and($result['preview']['amount'])->toEqual(1250)
+        ->and($result['preview']['type'])->toBe('expense')
+        ->and(JournalEntry::query()->count())->toBe($before);
+
+    $draft = AgentDraft::query()->findOrFail($result['draft_id']);
+    expect($draft->status)->toBe('pending')->and($draft->user_id)->toBe($this->manager->id);
+});
+
+it('refuses in the draft what the form would refuse', function () {
+    [, $token] = ($this->ask)($this->manager);
+    $bad = ($this->expense)();
+    $bad['lines'][0]['account_id'] = ($this->account)('1100')->id; // a money place, not an expense
+
+    $response = ($this->tool)($token, 'add_entry', $bad)->assertOk();
+    expect($response->json('result.isError'))->toBeTrue();
+    expect(AgentDraft::query()->count())->toBe(0);
+});
+
+it('lets the AI do only what the person may: a daily-entry login cannot draft money entries', function () {
+    $daily = User::factory()->create(['role' => Role::Entry]);
+    [, $token] = ($this->ask)($daily);
+
+    $response = ($this->tool)($token, 'add_entry', ($this->expense)())->assertOk();
+    expect($response->json('result.isError'))->toBeTrue()
+        ->and($response->json('result.content.0.text'))->toContain('post-entries');
+});
+
+it('books the draft only on the person\'s tap, marked as made by the assistant', function () {
+    [$turn, $token] = ($this->ask)($this->manager);
+    $draftId = ($this->tool)($token, 'add_entry', ($this->expense)())->json('result.structuredContent.draft_id');
+    ($this->answer)($turn, ['reply' => 'একটি খরচের স্লিপ বানালাম, দেখে রাখুন।', 'drafts' => [$draftId]])->assertOk();
+
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$draftId}/confirm")->assertOk();
+
+    $entry = JournalEntry::query()->latest('id')->firstOrFail();
+    expect($entry->via)->toBe('agent')
+        ->and($entry->agent_draft_id)->toBe($draftId)
+        ->and($entry->created_by)->toBe($this->manager->id)
+        ->and($entry->lines->sum('debit'))->toBe(125000);
+
+    // A second tap books nothing more.
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$draftId}/confirm")->assertStatus(422);
+    expect(JournalEntry::query()->where('agent_draft_id', $draftId)->count())->toBe(1);
+});
+
+it('never lets someone else confirm a person\'s slip', function () {
+    [, $token] = ($this->ask)($this->manager);
+    $draftId = ($this->tool)($token, 'add_entry', ($this->expense)())->json('result.structuredContent.draft_id');
+
+    $this->actingAs($this->owner)->postJson("/agent/drafts/{$draftId}/confirm")->assertNotFound();
+    expect(JournalEntry::query()->where('agent_draft_id', $draftId)->exists())->toBeFalse();
+});
+
+it('takes a saved slip back by a reversal within 30 minutes, then only with the reverse right', function () {
+    [, $token] = ($this->ask)($this->manager);
+    $draftId = ($this->tool)($token, 'add_entry', ($this->expense)())->json('result.structuredContent.draft_id');
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$draftId}/confirm")->assertOk();
+    $entry = JournalEntry::query()->where('agent_draft_id', $draftId)->firstOrFail();
+
+    Date::setTestNow(now()->addMinutes(31));
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$draftId}/undo")->assertStatus(422);
+
+    Date::setTestNow(now()->subMinutes(10));
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$draftId}/undo")->assertOk();
+
+    expect($entry->fresh()->reversed_by_id)->not->toBeNull()
+        ->and(JournalEntry::query()->whereKey($entry->id)->exists())->toBeTrue()
+        ->and(AgentDraft::query()->find($draftId)->status)->toBe('undone');
+});
+
+it('puts a discarded slip aside without booking', function () {
+    [, $token] = ($this->ask)($this->manager);
+    $draftId = ($this->tool)($token, 'add_entry', ($this->expense)())->json('result.structuredContent.draft_id');
+
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$draftId}/discard")->assertOk();
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$draftId}/confirm")->assertStatus(422);
+    expect(JournalEntry::query()->where('agent_draft_id', $draftId)->exists())->toBeFalse();
+});
+
+it('drafts stock bought by kg and books it into stock on the tap', function () {
+    $item = Item::query()->firstOrFail();
+    [, $token] = ($this->ask)($this->manager, '3 bosta vushi 4200 nogod');
+    $qty = (float) $item->qty_on_hand;
+
+    $draftId = ($this->tool)($token, 'add_stock_movement', [
+        'mode' => 'purchase', 'item_id' => $item->id, 'qty' => 150, 'amount' => 4200,
+        'settle' => 'money', 'money_account_id' => ($this->account)('1100')->id,
+    ])->json('result.structuredContent.draft_id');
+
+    expect((float) $item->fresh()->qty_on_hand)->toBe($qty);
+
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$draftId}/confirm")->assertOk();
+    expect((float) $item->fresh()->qty_on_hand)->toBe($qty + 150);
+});
+
+it('stops the turn key once the answer arrives, and refuses a wrong signature', function () {
+    [$turn, $token] = ($this->ask)($this->manager);
+
+    $this->call('POST', '/agent/callback', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_KLOK_SIGNATURE' => 'sha256=wrong'], json_encode(['turn_id' => $turn->id, 'status' => 'done']))
+        ->assertStatus(401);
+
+    ($this->answer)($turn, ['reply' => "কোন খাতে?\nCHOICES: বিদ্যুৎ | মজুরি"])->assertOk();
+    ($this->answer)($turn, ['reply' => 'twice'])->assertOk(); // the same answer twice is kept once
+
+    ($this->tool)($token, 'list_accounts')->assertStatus(401);
+
+    $state = $this->actingAs($this->manager)->getJson('/agent/chat')->assertOk()->json();
+    $last = end($state['messages']);
+    expect($last['text'])->toBe('কোন খাতে?')->and($last['choices'])->toBe(['বিদ্যুৎ', 'মজুরি'])
+        ->and(AgentMessage::query()->where('role', 'assistant')->count())->toBe(1);
+});
+
+it('says why and what to do when Klok is not connected', function () {
+    config(['khamar.agent.key' => null]);
+
+    $state = $this->actingAs($this->manager)->postJson('/agent/messages', ['text' => 'hello'])->assertOk()->json();
+
+    expect($state['connected'])->toBeFalse()
+        ->and(end($state['messages'])['text'])->toContain('KLOK_APP_KEY');
+    expect(AgentTurn::query()->firstOrFail()->status)->toBe('failed');
+});
+
+it('takes one question at a time per person', function () {
+    ($this->ask)($this->manager);
+    $this->actingAs($this->manager)->postJson('/agent/messages', ['text' => 'arekta'])->assertStatus(409);
+});
+
+it('tells a question with no answer as failed, with what to do', function () {
+    Http::fake(['hub.test/api/app-agent/turns/*' => Http::response([], 404), 'hub.test/*' => Http::response([], 202)]);
+    $this->actingAs($this->manager)->postJson('/agent/messages', ['text' => 'hello'])->assertOk();
+
+    Date::setTestNow(now()->addMinutes(5));
+    $state = $this->actingAs($this->manager)->getJson('/agent/chat')->assertOk()->json();
+
+    expect($state['waiting'])->toBeFalse()->and(end($state['messages'])['text'])->toContain('আবার পাঠান');
+});
+
+it('keeps a sent photo for the person and attaches it to the entry the slip books', function () {
+    $this->actingAs($this->manager)->post('/agent/messages', [
+        'text' => 'memo',
+        'images' => [UploadedFile::fake()->image('memo.jpg', 800, 600)],
+    ], ['Accept' => 'application/json'])->assertOk();
+    $turn = AgentTurn::query()->firstOrFail();
+    $body = end($this->sent);
+    expect($body['images'])->toHaveCount(1)->and($body['images'][0]['b64'])->not->toBeEmpty();
+
+    $draftId = ($this->tool)($body['mcp']['token'], 'add_entry', ($this->expense)())->json('result.structuredContent.draft_id');
+    ($this->answer)($turn, ['reply' => 'স্লিপ', 'drafts' => [$draftId]]);
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$draftId}/confirm")->assertOk();
+
+    expect(JournalEntry::query()->where('agent_draft_id', $draftId)->firstOrFail()->attachments)->toHaveCount(1);
+
+    $message = AgentMessage::query()->where('role', 'user')->firstOrFail();
+    $this->actingAs($this->manager)->get("/agent/images/{$message->id}/0")->assertOk();
+    $this->actingAs($this->owner)->get("/agent/images/{$message->id}/0")->assertNotFound();
+});
+
+it('gives no chat to an investor-only login', function () {
+    $investor = User::factory()->create(['role' => Role::Investor]);
+    $this->actingAs($investor)->getJson('/agent/chat')->assertForbidden();
+});
+
+it('still books Klok\'s own token calls directly, marked as Klok', function () {
+    [, $plain] = KlokToken::issue($this->owner);
+    $this->withToken($plain)->postJson('/mcp', [
+        'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call',
+        'params' => ['name' => 'add_entry', 'arguments' => ($this->expense)()],
+    ])->assertOk();
+
+    expect(JournalEntry::query()->latest('id')->firstOrFail()->via)->toBe('klok');
+});

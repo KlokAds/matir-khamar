@@ -2,10 +2,15 @@
 
 namespace App\Mcp\Tools;
 
+use App\Agent\EntrySource;
+use App\Models\AgentDraft;
+use App\Models\AgentTurn;
 use App\Models\OfflineSubmission;
 use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
@@ -19,6 +24,11 @@ use Laravel\Mcp\Server\Tool;
  * "Klok" user, are rate limited, and can carry a request_id so a retried call never books the
  * same thing twice. Nothing is ever deleted: a wrong entry is cancelled by a reversal, as in
  * the app.
+ *
+ * In the in-app assistant (a chat turn's key, App\Models\AgentTurn) a change is never made here:
+ * the tool runs as the asking user, the result is rolled back, and what it would book is kept as
+ * a draft (App\Models\AgentDraft). The user confirms the draft in the app, which then calls
+ * perform() as that user.
  *
  * Results are JSON objects. Money is in taka (BDT); dates are YYYY-MM-DD in Bangladesh time.
  */
@@ -92,6 +102,12 @@ abstract class KlokTool extends Tool
                 return Response::structured($this->run($request, $owner));
             }
 
+            $turn = request()->attributes->get('agentTurn');
+
+            if ($turn instanceof AgentTurn) {
+                return Response::structured($this->draft($request, $owner, $turn));
+            }
+
             $key = 'klok-mcp-write:'.$owner->id;
 
             if (RateLimiter::tooManyAttempts($key, 30)) {
@@ -131,6 +147,104 @@ abstract class KlokTool extends Tool
             // Each refusal with the argument it is about, so Klok knows what to fix.
             return Response::error('Not booked: '.collect($e->errors())->map(fn (array $messages, string $field) => "{$field}: ".implode(' ', $messages))->implode(' | '));
         }
+    }
+
+    /**
+     * The assistant's change, checked by running it and rolling it back, kept as a draft.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws KlokToolError
+     * @throws ValidationException
+     */
+    protected function draft(Request $request, User $user, AgentTurn $turn): array
+    {
+        if (AgentDraft::query()->where('turn_id', $turn->id)->count() >= 10) {
+            throw new KlokToolError('Ten drafts for one message is the most. Show the user these first.');
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $result = $this->run($request, $user);
+            $args = Arr::except($request->all(), ['request_id']);
+        } finally {
+            DB::rollBack();
+        }
+
+        $draft = AgentDraft::query()->create([
+            'user_id' => $user->id,
+            'turn_id' => $turn->id,
+            'tool' => $this->name(),
+            'args' => $args,
+            'preview' => $this->preview($result),
+            'status' => 'pending',
+            'expires_at' => now()->addHours(AgentDraft::HOURS),
+        ]);
+
+        return [
+            'saved' => false,
+            'draft_id' => $draft->id,
+            'preview' => $draft->preview,
+            'next' => 'NOT saved yet. The app shows the user this draft as a slip with a confirm button; it is booked only when the user taps it. Tell the user in one or two lines what the slip will book and ask them to check it. Never say it is saved.',
+        ];
+    }
+
+    /**
+     * What the user sees on the slip: the would-be voucher without the number, ids and links a
+     * rolled-back booking leaves behind.
+     *
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>
+     */
+    protected function preview(array $result): array
+    {
+        /** @var array<string, mixed> $entry */
+        $entry = $result['entry'] ?? [];
+
+        /** @var list<array<string, mixed>> $lines */
+        $lines = $entry['lines'] ?? [];
+
+        return array_filter([
+            'tool' => $this->name(),
+            'type' => $entry['type'] ?? null,
+            'title' => $entry['type_label'] ?? null,
+            'date' => $entry['date'] ?? null,
+            'description' => $entry['description'] ?? null,
+            'reference' => $entry['reference'] ?? null,
+            'party' => $entry['party'] ?? null,
+            'amount' => $entry['amount'] ?? null,
+            'lines' => array_map(fn (array $line) => Arr::only($line, ['account', 'account_type', 'cost_center', 'animal', 'debit', 'credit', 'memo']), $lines),
+            'item' => isset($result['item']) ? array_filter([
+                'name' => $result['item'],
+                'unit' => $result['unit'] ?? null,
+                'mode' => $result['mode'] ?? null,
+                'before' => $result['stock_before'] ?? null,
+                'after' => $result['stock_after'] ?? null,
+            ]) : null,
+            'cancels' => $result['cancelled']['number'] ?? null,
+            'changes' => $result['changes'] ?? null,
+        ], fn ($v) => $v !== null && $v !== []);
+    }
+
+    /**
+     * Books a confirmed draft as the user, through the same checks as the tool itself.
+     *
+     * @param  array<string, mixed>  $args
+     * @return array<string, mixed>
+     *
+     * @throws KlokToolError
+     * @throws ValidationException
+     */
+    public function perform(array $args, User $user, string $draftId): array
+    {
+        $missing = array_values(array_filter($this->abilities, fn (string $ability) => ! $user->hasAbility($ability)));
+
+        if ($missing !== []) {
+            throw new KlokToolError(__('আপনার রোলে এই কাজের অনুমতি নেই। যার অনুমতি আছে (অ্যাডমিন) তাকে বলুন।'));
+        }
+
+        return EntrySource::as('agent', $draftId, fn () => $this->run(new Request($args), $user));
     }
 
     /**
