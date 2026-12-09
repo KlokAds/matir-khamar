@@ -213,7 +213,25 @@ watch(
     },
 );
 
+/** A watch line is "title — detail (/page)". */
+function watchLines(
+    text: string,
+): { title: string; detail: string; href: string }[] {
+    return text.split('\n').map((line) => {
+        const m = line.match(/^(.*?) — (.*) \((\/[^)]*)\)$/);
+
+        return m
+            ? { title: m[1], detail: m[2], href: m[3] }
+            : { title: line, detail: '', href: '/dashboard' };
+    });
+}
+
 onMounted(() => {
+    // The morning notification opens the chat (/dashboard?agent=1).
+    if (new URLSearchParams(location.search).get('agent') === '1') {
+        setOpen(true);
+    }
+
     if (agent.open || !agent.loaded) {
         void refresh();
     }
@@ -327,6 +345,32 @@ onMounted(() => {
                     {{ m.text }}
                 </div>
 
+                <!-- The morning look over the farm (FarmWatch): each line opens its page. -->
+                <article
+                    v-else-if="m.role === 'watch'"
+                    class="watch rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
+                >
+                    <p class="mb-1 text-xs font-medium text-muted-foreground">
+                        {{ t('আজ খেয়াল রাখুন') }}
+                    </p>
+                    <ul class="space-y-1.5">
+                        <li v-for="(w, wi) in watchLines(m.text)" :key="wi">
+                            <Link
+                                :href="w.href"
+                                class="block rounded-md hover:bg-muted"
+                                @click="setOpen(false)"
+                            >
+                                <span class="font-medium">{{ w.title }}</span>
+                                <span
+                                    v-if="w.detail"
+                                    class="block text-xs text-muted-foreground"
+                                    >{{ w.detail }}</span
+                                >
+                            </Link>
+                        </li>
+                    </ul>
+                </article>
+
                 <div
                     v-else
                     :class="[
@@ -422,6 +466,19 @@ onMounted(() => {
                                 class="font-medium"
                             >
                                 {{ agent.drafts[id].preview.description }}
+                            </p>
+                            <p
+                                v-if="agent.drafts[id].preview.message"
+                                class="text-sm"
+                            >
+                                {{
+                                    agent.drafts[id].status === 'pending'
+                                        ? t('রাখলে: :m', {
+                                              m: agent.drafts[id].preview
+                                                  .message as string,
+                                          })
+                                        : agent.drafts[id].preview.message
+                                }}
                             </p>
                             <ul class="my-1 space-y-0.5">
                                 <li
@@ -667,6 +724,10 @@ onMounted(() => {
 
 .slip {
     border-left: 4px solid var(--turmeric);
+}
+
+.watch {
+    border-left: 4px solid var(--clay);
 }
 
 .slip.is-saved {

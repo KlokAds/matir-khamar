@@ -270,10 +270,10 @@ class AgentController extends Controller
         throw ValidationException::withMessages(['draft' => __('এই স্লিপের কাজটি অ্যাপে আর নেই। সহকারীকে আবার বলুন।')]);
     }
 
-    /** Slips that made one new entry can be taken back from the chat. */
+    /** Slips that made one new entry can be taken back from the chat (a form without a voucher is changed in the app). */
     private function undoable(AgentDraft $draft): bool
     {
-        return in_array($draft->tool, ['add_entry', 'add_stock_movement'], true)
+        return in_array($draft->tool, ['add_entry', 'add_stock_movement', 'app_action'], true)
             && $draft->entry !== null && $draft->entry->reversed_by_id === null;
     }
 
@@ -430,7 +430,8 @@ class AgentController extends Controller
                 'status' => $d->isPending() || $d->status !== 'pending' ? $d->status : 'expired',
                 'preview' => $d->preview,
                 // The slip's heading in the person's own language (the AI saw it in English).
-                'title' => isset($d->preview['type']) ? Tr::get(JournalEntry::TYPES[$d->preview['type']] ?? (string) $d->preview['type']) : null,
+                'title' => isset($d->preview['label']) ? Tr::get((string) $d->preview['label'])
+                    : (isset($d->preview['type']) ? Tr::get(JournalEntry::TYPES[$d->preview['type']] ?? (string) $d->preview['type']) : null),
                 'result' => $d->result,
                 'link' => $d->journal_entry_id ? route('entries.show', $d->journal_entry_id) : null,
                 'can_undo' => $d->status === 'saved' && $this->undoable($d) && $this->canUndo($user, $d),

@@ -31,6 +31,8 @@ class ListEntries extends KlokTool
             'type' => $schema->string()->enum(array_keys(JournalEntry::TYPES))->description('Only this kind of entry, e.g. expense, income, stock_purchase, stock_issue, reversal.'),
             'party_id' => $schema->integer()->min(1)->description('Only entries with this party.'),
             'q' => $schema->string()->max(100)->description('Text in the description, voucher number (MK-2026-00012), reference or a line memo.'),
+            'account_id' => $schema->integer()->min(1)->description('Only entries with a line on this account, e.g. a money place (cash, bank, bKash) when matching a statement or a cash count.'),
+            'amount' => $schema->number()->min(0.01)->description('Only entries for this amount in taka (any line), to find one payment.'),
             ...$this->pageFields($schema),
         ];
     }
@@ -44,6 +46,8 @@ class ListEntries extends KlokTool
             'type' => ['nullable', Rule::in(array_keys(JournalEntry::TYPES))],
             'party_id' => ['nullable', 'integer', 'exists:parties,id'],
             'q' => ['nullable', 'string', 'max:100'],
+            'account_id' => ['nullable', 'integer', 'exists:accounts,id'],
+            'amount' => ['nullable', 'numeric', 'min:0.01', 'max:999999999'],
         ]);
         [$page, $limit] = $this->paging($request);
 
@@ -58,6 +62,11 @@ class ListEntries extends KlokTool
                 ->orWhere('number', 'like', "%{$q}%")
                 ->orWhere('reference', 'like', "%{$q}%")
                 ->orWhereHas('lines', fn ($lines) => $lines->where('memo', 'like', "%{$q}%"))))
+            ->when($filters['account_id'] ?? null, fn ($query, $account) => $query->whereHas('lines', fn ($lines) => $lines->where('account_id', $account)))
+            ->when($filters['amount'] ?? null, function ($query, $amount) {
+                $poisha = (int) round(((float) $amount) * 100);
+                $query->whereHas('lines', fn ($lines) => $lines->where('debit', $poisha)->orWhere('credit', $poisha));
+            })
             ->when($filters['cost_center_id'] ?? null, function ($query, $centerId) {
                 $ids = CostCenter::query()->findOrFail((int) $centerId)->descendantIds();
                 $query->whereHas('lines', fn ($lines) => $lines->whereIn('cost_center_id', $ids));

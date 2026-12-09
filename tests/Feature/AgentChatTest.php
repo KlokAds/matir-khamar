@@ -9,6 +9,7 @@ use App\Models\CostCenter;
 use App\Models\Item;
 use App\Models\JournalEntry;
 use App\Models\KlokToken;
+use App\Models\Reminder;
 use App\Models\User;
 use Database\Seeders\KhamarSetupSeeder;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -285,4 +286,78 @@ it('still books Klok\'s own token calls directly, marked as Klok', function () {
     ])->assertOk();
 
     expect(JournalEntry::query()->latest('id')->firstOrFail()->via)->toBe('klok');
+});
+
+// --- The app's other forms (app_action) ---------------------------------------------------
+
+function formCatalog(): array
+{
+    return [
+        'reminder_add' => [
+            'method' => 'POST', 'route' => 'reminders.store', 'params' => [], 'label' => 'মনে করিয়ে দেওয়া',
+            'does' => 'A reminder.', 'fields' => ['title' => 'required', 'due_at' => 'required', 'repeat' => 'required'],
+        ],
+        'entry_cancel' => [
+            'method' => 'POST', 'route' => 'entries.reverse', 'params' => ['entry' => 'entry id'], 'label' => 'এন্ট্রি বাতিল',
+            'does' => 'Cancels an entry by a reversal.', 'fields' => ['reason' => 'required', 'date' => 'required'],
+        ],
+    ];
+}
+
+it('does one of the app\'s own forms as a draft, and only on the tap', function () {
+    config(['agent_actions' => formCatalog()]);
+    [, $token] = ($this->ask)($this->manager, 'kal sokal 8 tay tika dite mone koriyo');
+
+    $listed = ($this->tool)($token, 'list_app_actions')->json('result.structuredContent.actions');
+    expect(collect($listed)->pluck('action')->all())->toBe(['reminder_add']); // a manager may not cancel entries
+
+    $args = ['action' => 'reminder_add', 'fields' => ['title' => 'টিকা দেওয়া', 'due_at' => '2026-12-11 08:00', 'repeat' => 'none']];
+    $result = ($this->tool)($token, 'app_action', $args)->json('result.structuredContent');
+
+    expect($result['saved'])->toBeFalse()->and($result['preview']['label'])->toBe('মনে করিয়ে দেওয়া')
+        ->and(Reminder::query()->count())->toBe(0);
+
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$result['draft_id']}/confirm")->assertOk();
+    $reminder = Reminder::query()->sole();
+    expect($reminder->title)->toBe('টিকা দেওয়া')->and($reminder->created_by)->toBe($this->manager->id);
+});
+
+it('gives back the form\'s own refusal for a wrong field', function () {
+    config(['agent_actions' => formCatalog()]);
+    [, $token] = ($this->ask)($this->manager);
+
+    $response = ($this->tool)($token, 'app_action', ['action' => 'reminder_add', 'fields' => ['title' => 'x']])->assertOk();
+    expect($response->json('result.isError'))->toBeTrue()
+        ->and($response->json('result.content.0.text'))->toContain('fields.due_at');
+});
+
+it('keeps a form the person\'s role may not use closed, even when asked by name', function () {
+    config(['agent_actions' => formCatalog()]);
+    [$turn, $token] = ($this->ask)($this->manager);
+    $draftId = ($this->tool)($token, 'add_entry', ($this->expense)())->json('result.structuredContent.draft_id');
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$draftId}/confirm")->assertOk();
+    $entry = JournalEntry::query()->where('agent_draft_id', $draftId)->firstOrFail();
+
+    $response = ($this->tool)($token, 'app_action', ['action' => 'entry_cancel', 'params' => ['entry' => $entry->id], 'fields' => ['reason' => 'duibar', 'date' => '2026-12-10']])->assertOk();
+    expect($response->json('result.isError'))->toBeTrue()
+        ->and($response->json('result.content.0.text'))->toContain('reverse-entries');
+});
+
+it('cancels an entry for an admin by the app\'s own reversal, marked as the assistant\'s', function () {
+    config(['agent_actions' => formCatalog()]);
+    $this->owner->forceFill(['is_super' => false])->save(); // a plain admin: the role's own rights
+    [$first, $token] = ($this->ask)($this->owner, 'biddut bill 1250 dilam');
+    $draftId = ($this->tool)($token, 'add_entry', ($this->expense)())->json('result.structuredContent.draft_id');
+    ($this->answer)($first, ['reply' => 'স্লিপ', 'drafts' => [$draftId]]);
+    $this->actingAs($this->owner)->postJson("/agent/drafts/{$draftId}/confirm")->assertOk();
+    $entry = JournalEntry::query()->where('agent_draft_id', $draftId)->firstOrFail();
+
+    [, $token] = ($this->ask)($this->owner, 'oita batil koro');
+    $cancel = ($this->tool)($token, 'app_action', ['action' => 'entry_cancel', 'params' => ['entry' => $entry->id], 'fields' => ['reason' => 'দুবার উঠেছিল', 'date' => '2026-12-10']])
+        ->json('result.structuredContent');
+    expect($entry->fresh()->reversed_by_id)->toBeNull();
+
+    $this->actingAs($this->owner)->postJson("/agent/drafts/{$cancel['draft_id']}/confirm")->assertOk();
+    $reversal = JournalEntry::query()->whereKey($entry->fresh()->reversed_by_id)->firstOrFail();
+    expect($reversal->type)->toBe('reversal')->and($reversal->via)->toBe('agent');
 });

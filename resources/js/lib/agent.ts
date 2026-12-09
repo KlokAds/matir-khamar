@@ -37,6 +37,8 @@ export type AgentDraft = {
             after?: { qty: number };
         };
         cancels?: string;
+        label?: string;
+        message?: string;
     };
     result: { number?: string; cancelled?: string } | null;
     link: string | null;
@@ -45,7 +47,7 @@ export type AgentDraft = {
 
 export type AgentMessage = {
     id: number;
-    role: 'user' | 'assistant' | 'note';
+    role: 'user' | 'assistant' | 'note' | 'watch';
     text: string;
     choices: string[];
     images: string[];

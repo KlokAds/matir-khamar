@@ -163,6 +163,9 @@ abstract class KlokTool extends Tool
             throw new KlokToolError('Ten drafts for one message is the most. Show the user these first.');
         }
 
+        // The check runs in the person's language, so the slip reads as the app does; the AI reads either.
+        $locale = app()->getLocale();
+        app()->setLocale($user->locale === 'en' ? 'en' : 'bn');
         DB::beginTransaction();
 
         try {
@@ -170,6 +173,7 @@ abstract class KlokTool extends Tool
             $args = Arr::except($request->all(), ['request_id']);
         } finally {
             DB::rollBack();
+            app()->setLocale($locale);
         }
 
         $draft = AgentDraft::query()->create([
