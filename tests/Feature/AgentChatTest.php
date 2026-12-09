@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     Date::setTestNow('2026-12-10 10:00:00');
@@ -149,6 +150,10 @@ it('books the draft only on the person\'s tap, marked as made by the assistant',
         ->and($entry->agent_draft_id)->toBe($draftId)
         ->and($entry->created_by)->toBe($this->manager->id)
         ->and($entry->lines->sum('debit'))->toBe(125000);
+
+    // The entry's page says it came from the assistant.
+    $this->actingAs($this->manager)->get("/entries/{$entry->id}")->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('entry.via', 'agent'));
 
     // A second tap books nothing more.
     $this->actingAs($this->manager)->postJson("/agent/drafts/{$draftId}/confirm")->assertStatus(422);

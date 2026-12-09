@@ -22,6 +22,7 @@ const props = defineProps<{
         reference: string | null;
         party: string | null;
         creator: string | null;
+        via: string | null;
         created_at: string | null;
         reversal_of: { id: number; number: string } | null;
         reversed_by: { id: number; number: string } | null;
@@ -175,6 +176,15 @@ function pick(files: File[]) {
                                 at: entry.created_at ?? '',
                             })
                         }}
+                        <span
+                            v-if="entry.via"
+                            class="ml-1 rounded bg-turmeric/30 px-1.5 text-xs font-semibold text-foreground"
+                            >{{
+                                entry.via === 'agent'
+                                    ? t('সহকারী দিয়ে')
+                                    : t('Klok দিয়ে')
+                            }}</span
+                        >
                     </p>
                 </div>
                 <div class="overflow-x-auto">

@@ -84,6 +84,7 @@ class EntryController extends Controller
                 'description' => $entry->description,
                 'amount' => (int) $entry->lines->sum('debit'),
                 'creator' => $entry->creator->name,
+                'via' => $entry->via,
                 'attachments' => $entry->attachments_count,
                 'reversed' => $entry->reversed_by_id !== null,
             ]);
@@ -111,6 +112,8 @@ class EntryController extends Controller
                 'reference' => $entry->reference,
                 'party' => $entry->party?->name,
                 'creator' => $entry->creator->name,
+                // Made by the in-app assistant (after this person's tap) or by Klok over /mcp.
+                'via' => $entry->via,
                 'created_at' => $entry->created_at?->toDateTimeString(),
                 'reversal_of' => $entry->reversalOf?->only(['id', 'number']),
                 'reversed_by' => $entry->reversedBy?->only(['id', 'number']),
