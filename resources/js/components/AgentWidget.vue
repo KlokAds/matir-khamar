@@ -11,7 +11,14 @@ import {
     SquarePen,
     X,
 } from '@lucide/vue';
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import {
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    watch,
+} from 'vue';
 import {
     agent,
     draftAction,
@@ -311,6 +318,64 @@ function openPage(): void {
     }
 }
 
+/*
+ * The phone's keyboard. Phones shrink only the visible part of the page when it opens, so a chat fixed to
+ * the screen slid its header and messages off the top. While the chat is open on a phone it follows the
+ * visible part (window.visualViewport) and the page behind it is held still (owner 10 Dec, from Pilot:
+ * "bakider gulo keo bole dio").
+ */
+const panelStyle = ref<Record<string, string>>({});
+
+function fitToKeyboard(): void {
+    const view = typeof window === 'undefined' ? null : window.visualViewport;
+
+    if (!view || !agent.open || window.innerWidth >= 768) {
+        panelStyle.value = {};
+
+        return;
+    }
+
+    // With the keyboard down the page keeps its top strip, as before; with it up the chat takes all that is left.
+    const keyboard = view.height < window.innerHeight * 0.8;
+    const gap = keyboard ? 0 : Math.round(window.innerHeight * 0.08);
+
+    panelStyle.value = {
+        top: `${view.offsetTop + gap}px`,
+        height: `${view.height - gap}px`,
+        bottom: 'auto',
+    };
+}
+
+function holdPage(hold: boolean): void {
+    if (typeof document !== 'undefined') {
+        document.documentElement.style.overflow =
+            hold && window.innerWidth < 768 ? 'hidden' : '';
+    }
+}
+
+watch(
+    () => agent.open,
+    (open) => {
+        fitToKeyboard();
+        holdPage(open);
+    },
+);
+
+onMounted(() => {
+    window.visualViewport?.addEventListener('resize', fitToKeyboard);
+    window.visualViewport?.addEventListener('scroll', fitToKeyboard);
+    window.addEventListener('resize', fitToKeyboard);
+    fitToKeyboard();
+    holdPage(agent.open);
+});
+
+onBeforeUnmount(() => {
+    window.visualViewport?.removeEventListener('resize', fitToKeyboard);
+    window.visualViewport?.removeEventListener('scroll', fitToKeyboard);
+    window.removeEventListener('resize', fitToKeyboard);
+    holdPage(false);
+});
+
 onMounted(() => {
     // A notification only opens the chat (/dashboard?agent=1); Momo asks nothing by itself. Older work
     // notifications also carry &watch=, which is dropped.
@@ -373,6 +438,7 @@ onMounted(() => {
     <Transition name="momo-page">
         <section
             v-if="agent.open"
+            :style="panelStyle"
             class="agent-panel fixed z-50 flex flex-col overflow-hidden border border-border bg-card text-card-foreground shadow-2xl"
             role="dialog"
             :aria-label="t('মোমো')"
