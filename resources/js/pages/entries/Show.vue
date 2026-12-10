@@ -181,7 +181,7 @@ function pick(files: File[]) {
                             class="ml-1 rounded bg-turmeric/30 px-1.5 text-xs font-semibold text-foreground"
                             >{{
                                 entry.via === 'agent'
-                                    ? t('সহকারী দিয়ে')
+                                    ? t('মোমো দিয়ে')
                                     : t('Klok দিয়ে')
                             }}</span
                         >

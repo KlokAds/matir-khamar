@@ -191,7 +191,7 @@ async function fresh(): Promise<void> {
     const yes = await ask.confirm({
         title: t('নতুন কথা শুরু করবেন?'),
         body: t(
-            'আগের কথা সহকারী আর মনে রাখবে না। রাখা এন্ট্রিগুলো খাতায় যেমন আছে তেমনই থাকবে।',
+            'আগের কথা মোমো আর মনে রাখবে না। রাখা এন্ট্রিগুলো খাতায় যেমন আছে তেমনই থাকবে।',
         ),
         confirmText: t('নতুন কথা'),
     });
@@ -253,12 +253,12 @@ onMounted(() => {
         v-if="!agent.open"
         type="button"
         class="agent-fab fixed right-4 z-40 flex items-center gap-2 md:right-6"
-        :aria-label="t('হিসাব সহকারী খুলুন')"
+        :aria-label="t('মোমো খুলুন')"
         @click="setOpen(true)"
     >
         <span
             class="rounded-full bg-sidebar px-2.5 py-1 text-xs font-medium text-sidebar-foreground shadow"
-            >{{ t('সহকারী') }}</span
+            >{{ t('মোমো') }}</span
         >
         <span
             class="relative flex size-13 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-95"
@@ -281,7 +281,7 @@ onMounted(() => {
         v-else
         class="agent-panel fixed z-50 flex flex-col overflow-hidden border border-border bg-card text-card-foreground shadow-2xl"
         role="dialog"
-        :aria-label="t('হিসাব সহকারী')"
+        :aria-label="t('মোমো')"
     >
         <header
             class="flex items-center gap-2 bg-sidebar px-3 py-2.5 text-sidebar-foreground"
@@ -291,9 +291,9 @@ onMounted(() => {
                 ><Sparkles class="size-4"
             /></span>
             <div class="min-w-0 flex-1 leading-tight">
-                <p class="font-display text-base">{{ t('হিসাব সহকারী') }}</p>
+                <p class="font-display text-base">{{ t('মোমো') }}</p>
                 <p class="truncate text-[11px] opacity-75">
-                    {{ t('আপনার নামে, আপনার অনুমতিতে') }}
+                    {{ t('হিসাব সহকারী · আপনার নামে, আপনার অনুমতিতে') }}
                 </p>
             </div>
             <button
@@ -322,7 +322,7 @@ onMounted(() => {
         >
             {{
                 t(
-                    'সহকারী এখনো Klok-এর সাথে যুক্ত হয়নি, তাই উত্তর আসবে না। অ্যাডমিন: সার্ভারের .env-এ KLOK_APP_URL ও KLOK_APP_KEY দিন (Klok-এ klok app key add khamar)।',
+                    'মোমো এখনো Klok-এর সাথে যুক্ত হয়নি, তাই উত্তর আসবে না। অ্যাডমিন: সার্ভারের .env-এ KLOK_APP_URL ও KLOK_APP_KEY দিন (Klok-এ klok app key add khamar)।',
                 )
             }}
         </p>
@@ -341,7 +341,7 @@ onMounted(() => {
                 <p>
                     {{
                         t(
-                            'যেমন: “aj 3 bosta vushi kinlam 4,200 taka nogod”, “Mithu ke 2,000 dilam”, “ei mashe khabar e koto gelo?”। সহকারী আগে একটি স্লিপ দেখাবে; আপনি “রাখুন” চাপলে তবেই খাতায় উঠবে।',
+                            'যেমন: “aj 3 bosta vushi kinlam 4,200 taka nogod”, “Mithu ke 2,000 dilam”, “ei mashe khabar e koto gelo?”। মোমো আগে একটি স্লিপ দেখাবে; আপনি “রাখুন” চাপলে তবেই খাতায় উঠবে।',
                         )
                     }}
                 </p>
@@ -467,7 +467,7 @@ onMounted(() => {
                                 <span
                                     v-if="agent.drafts[id].status !== 'pending'"
                                     class="rounded bg-turmeric/30 px-1.5 text-[10px] font-semibold"
-                                    >{{ t('সহকারী দিয়ে') }}</span
+                                    >{{ t('মোমো দিয়ে') }}</span
                                 >
                             </header>
 
@@ -625,7 +625,7 @@ onMounted(() => {
                 class="flex items-center gap-2 text-sm text-muted-foreground"
             >
                 <LoaderCircle class="size-4 animate-spin" />
-                {{ t('সহকারী দেখছে…') }}
+                {{ t('মোমো দেখছে…') }}
             </div>
         </div>
 

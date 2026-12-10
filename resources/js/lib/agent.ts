@@ -150,8 +150,8 @@ function apply(data: {
         // On top of the page, as the owner asked (10 Dec): the answer came, tap to read it.
         toast(
             last.role === 'watch'
-                ? t('সহকারী: আজ খেয়াল রাখুন')
-                : t('সহকারী উত্তর দিয়েছে'),
+                ? t('মোমো: আজ খেয়াল রাখুন')
+                : t('মোমো উত্তর দিয়েছে'),
             {
                 description: last.text.split('\n')[0].slice(0, 120),
                 duration: 8000,

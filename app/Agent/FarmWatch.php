@@ -118,7 +118,7 @@ class FarmWatch
                 ]);
 
                 app(PushSender::class)->toUsers([$user], [
-                    'title' => Tr::get('সহকারী: আজ :count টি জিনিস খেয়াল রাখুন', ['count' => count($items)]),
+                    'title' => Tr::get('মোমো: আজ :count টি জিনিস খেয়াল রাখুন', ['count' => count($items)]),
                     'body' => collect($items)->take(4)->pluck('title')->implode("\n"),
                     'url' => '/dashboard?agent=1',
                     'tag' => 'agent-watch-'.now()->toDateString(),
@@ -217,7 +217,7 @@ class FarmWatch
             ->filter(fn ($group) => $group->count() > 1)
             ->map(fn ($group) => $this->item('twice',
                 Tr::get(':numbers একই দিনে একই টাকা: দুবার উঠেছে?', ['numbers' => $group->pluck('number')->implode(', ')]),
-                Tr::get(':desc · ভুল হলে একটি বাতিল করুন (সহকারীকে বলুন)', ['desc' => (string) $group->first()->description]),
+                Tr::get(':desc · ভুল হলে একটি বাতিল করুন (মোমোকে বলুন)', ['desc' => (string) $group->first()->description]),
                 '/entries/'.$group->last()->id, true))
             ->all());
     }

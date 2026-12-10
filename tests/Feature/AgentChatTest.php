@@ -96,7 +96,7 @@ it('sends the question to the hub with the person, a one-turn key and the farm i
         ->and($body['mcp']['token'])->toStartWith('kagent_')
         ->and($body['mcp']['url'])->toEndWith('/mcp')
         ->and($body['callback'])->toEndWith('/agent/callback')
-        ->and($body['instructions'])->toContain('DRAFT')->toContain($this->manager->name);
+        ->and($body['instructions'])->toContain('DRAFT')->toContain($this->manager->name)->toContain('মোমো');
 
     // Only the hash of the key is kept.
     expect($turn->token_hash)->toBe(hash('sha256', $body['mcp']['token']));
@@ -372,7 +372,7 @@ it('puts the answer on the phone\'s notification bar, unless the person is looki
     ($this->answer)($turn, ['reply' => "মাসে খরচ ৳১২,০০০\nCHOICES: খাতা | রিপোর্ট"])->assertOk();
 
     $note = AppNotification::query()->where('user_id', $this->manager->id)->sole();
-    expect($note->title)->toBe('সহকারী উত্তর দিয়েছে')
+    expect($note->title)->toBe('মোমো উত্তর দিয়েছে')
         ->and($note->body)->toBe('মাসে খরচ ৳১২,০০০')
         ->and($note->url)->toBe('/dashboard?agent=1');
 

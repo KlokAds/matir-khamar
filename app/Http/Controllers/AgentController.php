@@ -160,7 +160,7 @@ class AgentController extends Controller
 
             if (! $draft->isPending()) {
                 throw ValidationException::withMessages(['draft' => $draft->status === 'pending'
-                    ? __('এই স্লিপের সময় পার হয়ে গেছে (২৪ ঘণ্টা)। সহকারীকে আবার বলুন।')
+                    ? __('এই স্লিপের সময় পার হয়ে গেছে (২৪ ঘণ্টা)। মোমোকে আবার বলুন।')
                     : __('এই স্লিপ আগেই :status।', ['status' => $this->statusLabel($draft->status)])]);
             }
 
@@ -192,7 +192,7 @@ class AgentController extends Controller
         });
 
         $number = $result['entry']['number'] ?? '';
-        $this->note($user, $draft->turn_id, __('রাখা হয়েছে :number (সহকারী দিয়ে)।', ['number' => $number]));
+        $this->note($user, $draft->turn_id, __('রাখা হয়েছে :number (মোমো দিয়ে)।', ['number' => $number]));
 
         return response()->json($this->state($user));
     }
@@ -218,7 +218,7 @@ class AgentController extends Controller
         $entry = $draft->entry;
 
         if ($draft->status !== 'saved' || $entry === null || ! $this->undoable($draft)) {
-            throw ValidationException::withMessages(['draft' => __('এই স্লিপ ফিরিয়ে নেওয়া যায় না। ঠিক করতে সহকারীকে বলুন কী বদলাতে হবে।')]);
+            throw ValidationException::withMessages(['draft' => __('এই স্লিপ ফিরিয়ে নেওয়া যায় না। ঠিক করতে মোমোকে বলুন কী বদলাতে হবে।')]);
         }
 
         if (! $this->canUndo($user, $draft)) {
@@ -229,7 +229,7 @@ class AgentController extends Controller
             $reversal = EntrySource::as('agent', $draft->id, fn () => $ledger->reverse(
                 $entry->load('lines'),
                 $entry->date->toDateString(),
-                __('সহকারী দিয়ে রাখা এন্ট্রি ফিরিয়ে নেওয়া'),
+                __('মোমো দিয়ে রাখা এন্ট্রি ফিরিয়ে নেওয়া'),
             ));
             $draft->forceFill(['status' => 'undone'])->save();
 
@@ -277,7 +277,7 @@ class AgentController extends Controller
             }
         }
 
-        throw ValidationException::withMessages(['draft' => __('এই স্লিপের কাজটি অ্যাপে আর নেই। সহকারীকে আবার বলুন।')]);
+        throw ValidationException::withMessages(['draft' => __('এই স্লিপের কাজটি অ্যাপে আর নেই। মোমোকে আবার বলুন।')]);
     }
 
     /** Slips that made one new entry can be taken back from the chat (a form without a voucher is changed in the app). */
@@ -365,8 +365,8 @@ class AgentController extends Controller
 
             app(PushSender::class)->toUsers([$user], [
                 'title' => $answer->role === 'assistant'
-                    ? ($drafts > 0 ? __('সহকারী :count টি স্লিপ বানিয়েছে: দেখে রাখুন', ['count' => $drafts]) : __('সহকারী উত্তর দিয়েছে'))
-                    : __('সহকারী উত্তর দিতে পারেনি'),
+                    ? ($drafts > 0 ? __('মোমো :count টি স্লিপ বানিয়েছে: দেখে রাখুন', ['count' => $drafts]) : __('মোমো উত্তর দিয়েছে'))
+                    : __('মোমো উত্তর দিতে পারেনি'),
                 'body' => Str::limit(preg_replace('/\s+/u', ' ', $text) ?? $text, 140),
                 'url' => '/dashboard?agent=1',
                 'tag' => 'agent-'.$answer->turn_id,

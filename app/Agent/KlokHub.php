@@ -34,7 +34,7 @@ class KlokHub
     {
         if (! $this->configured()) {
             return [
-                'why' => __('সহকারী এখনো Klok-এর সাথে যুক্ত হয়নি।'),
+                'why' => __('মোমো এখনো Klok-এর সাথে যুক্ত হয়নি।'),
                 'fix' => __('অ্যাডমিন: Klok-এ `klok app key add khamar` চালিয়ে পাওয়া চাবি সার্ভারের .env-এ KLOK_APP_KEY ও KLOK_APP_URL=https://hub.klokads.com হিসেবে দিন।'),
             ];
         }
