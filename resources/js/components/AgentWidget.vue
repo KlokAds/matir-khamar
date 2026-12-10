@@ -831,7 +831,8 @@ onMounted(() => {
                                     <h3 class="min-w-0 font-display text-base">
                                         {{ t('ক্যাশ মেমো') }} ·
                                         {{
-                                            agent.drafts[id].title ?? t('এন্ট্রি')
+                                            agent.drafts[id].title ??
+                                            t('এন্ট্রি')
                                         }}
                                         <span
                                             v-if="
@@ -994,7 +995,9 @@ onMounted(() => {
                                     v-if="agent.drafts[id].status === 'pending'"
                                     class="mt-1.5 text-[11px] text-muted-foreground"
                                 >
-                                    {{ t('বদলাতে চাইলে নিচে লিখুন কী বদলাবে।') }}
+                                    {{
+                                        t('বদলাতে চাইলে নিচে লিখুন কী বদলাবে।')
+                                    }}
                                 </p>
 
                                 <div
