@@ -335,512 +335,619 @@ onMounted(() => {
 
 <template>
     <!-- The button: bottom right, above the phone's tab bar. -->
-    <button
-        v-if="!agent.open"
-        type="button"
-        class="agent-fab fixed right-4 z-40 flex items-center gap-2 md:right-6"
-        :aria-label="t('মোমো খুলুন')"
-        @click="setOpen(true)"
-    >
-        <span
-            class="rounded-full bg-sidebar px-2.5 py-1 text-xs font-medium text-sidebar-foreground shadow dark:bg-sidebar-primary dark:font-semibold dark:text-sidebar-primary-foreground"
-            >{{ t('মোমো') }}</span
+    <Transition name="momo-fab">
+        <button
+            v-if="!agent.open"
+            type="button"
+            class="agent-fab fixed right-4 z-40 flex items-center gap-2 md:right-6"
+            :aria-label="t('মোমো খুলুন')"
+            @click="setOpen(true)"
         >
-        <!-- A khata book: brown cover, turmeric spine (Momo's own icon, not another product's). At night the
+            <span
+                class="rounded-full bg-sidebar px-2.5 py-1 text-xs font-medium text-sidebar-foreground shadow dark:bg-sidebar-primary dark:font-semibold dark:text-sidebar-primary-foreground"
+                >{{ t('মোমো') }}</span
+            >
+            <!-- A khata book: brown cover, turmeric spine (Momo's own icon, not another product's). At night the
              cover turns turmeric, else it sinks into the dark page (owner 10 Dec: "dark e visible na"). -->
-        <span
-            class="relative flex size-14 items-center justify-center rounded-[14px] bg-sidebar text-sidebar-primary shadow-lg ring-4 ring-background transition-transform active:scale-95 dark:bg-sidebar-primary dark:text-sidebar-primary-foreground dark:shadow-black/60"
-        >
             <span
-                class="absolute inset-y-1.5 left-[7px] w-[3px] rounded-sm bg-sidebar-primary dark:bg-sidebar-primary-foreground/70"
-            />
-            <MomoIcon class="size-7" />
-            <span
-                v-if="agent.unread || agent.waiting"
-                :class="[
-                    'absolute -top-0.5 -right-0.5 size-3.5 rounded-full ring-2 ring-background',
-                    agent.unread
-                        ? 'bg-destructive'
-                        : 'animate-pulse bg-turmeric',
-                ]"
-            />
-        </span>
-    </button>
+                class="relative flex size-14 items-center justify-center rounded-[14px] bg-sidebar text-sidebar-primary shadow-lg ring-4 ring-background transition-transform active:scale-95 dark:bg-sidebar-primary dark:text-sidebar-primary-foreground dark:shadow-black/60"
+            >
+                <span
+                    class="absolute inset-y-1.5 left-[7px] w-[3px] rounded-sm bg-sidebar-primary dark:bg-sidebar-primary-foreground/70"
+                />
+                <MomoIcon class="size-7" />
+                <span
+                    v-if="agent.unread || agent.waiting"
+                    :class="[
+                        'absolute -top-0.5 -right-0.5 size-3.5 rounded-full ring-2 ring-background',
+                        agent.unread
+                            ? 'bg-destructive'
+                            : 'animate-pulse bg-turmeric',
+                    ]"
+                />
+            </span>
+        </button>
+    </Transition>
 
     <!-- The chat window. -->
-    <section
-        v-else
-        class="agent-panel fixed z-50 flex flex-col overflow-hidden border border-border bg-card text-card-foreground shadow-2xl"
-        role="dialog"
-        :aria-label="t('মোমো')"
-    >
-        <header
-            class="flex items-center gap-2.5 border-b-4 border-sidebar-primary bg-sidebar px-3 py-2.5 text-sidebar-foreground dark:bg-[oklch(0.3_0.045_60)]"
+    <Transition name="momo-page">
+        <section
+            v-if="agent.open"
+            class="agent-panel fixed z-50 flex flex-col overflow-hidden border border-border bg-card text-card-foreground shadow-2xl"
+            role="dialog"
+            :aria-label="t('মোমো')"
         >
-            <span
-                class="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-sidebar-primary text-sidebar-primary-foreground"
-                ><MomoIcon class="size-6"
-            /></span>
-            <div class="min-w-0 flex-1 leading-tight">
-                <p class="font-display text-xl text-sidebar-primary">
-                    {{ t('মোমো') }}
-                </p>
-                <p class="truncate text-[11px] opacity-80">
-                    {{ t('খামারের হিসাব খাতা · আপনার নামে, আপনার অনুমতিতে') }}
-                </p>
-            </div>
-            <button
-                type="button"
-                class="head-btn mini-btn"
-                :title="t('চ্যাট ছোট করুন: নিচের বোতামে থাকবে, কাজ চলবে')"
-                @click="setOpen(false)"
+            <header
+                class="flex items-center gap-2.5 border-b-4 border-sidebar-primary bg-sidebar px-3 py-2.5 text-sidebar-foreground dark:bg-[oklch(0.3_0.045_60)]"
             >
-                <Minus class="size-4" />
-                <span>{{ t('ছোট করুন') }}</span>
-            </button>
-        </header>
-
-        <p
-            v-if="agent.loaded && !agent.connected"
-            class="border-b border-border bg-accent px-3 py-2 text-xs text-accent-foreground"
-        >
-            {{
-                t(
-                    'মোমো এখনো Klok-এর সাথে যুক্ত হয়নি, তাই উত্তর আসবে না। অ্যাডমিন: সার্ভারের .env-এ KLOK_APP_URL ও KLOK_APP_KEY দিন (Klok-এ klok app key add khamar)।',
-                )
-            }}
-        </p>
-
-        <div
-            class="flex items-center justify-between gap-2 border-b border-border bg-accent px-3 py-1 text-xs text-accent-foreground"
-        >
-            <span>{{ today }}</span>
-            <button
-                type="button"
-                class="flex min-h-9 items-center gap-1 rounded-md px-2 font-semibold hover:bg-background/60"
-                :aria-label="t('নতুন কথা শুরু')"
-                @click="fresh"
-            >
-                <SquarePen class="size-3.5" />{{ t('নতুন পাতা') }}
-            </button>
-        </div>
-
-        <!-- A ruled khata page: Momo writes on the lines, the person's words are a green chit. -->
-        <div
-            ref="list"
-            class="agent-list page flex-1 space-y-3.5 overflow-y-auto py-3 pr-3 pl-12"
-        >
-            <div
-                v-if="agent.loaded && agent.messages.length === 0"
-                class="rounded-xl bg-muted px-3 py-3 text-sm text-muted-foreground"
-            >
-                <p class="mb-1 font-medium text-foreground">
-                    {{ t('কী হলো লিখুন, বলুন বা মেমোর ছবি দিন।') }}
-                </p>
-                <p>
-                    {{
-                        t(
-                            'যেমন: “aj 3 bosta vushi kinlam 4,200 taka nogod”, “Mithu ke 2,000 dilam”, “ei mashe khabar e koto gelo?”। মোমো আগে একটি স্লিপ দেখাবে; আপনি “খাতায় তুলুন” চাপলে তবেই খাতায় উঠবে।',
-                        )
-                    }}
-                </p>
-            </div>
-
-            <template v-for="m in agent.messages" :key="m.id">
-                <div
-                    v-if="m.role === 'note'"
-                    class="mx-auto max-w-[90%] text-center text-xs text-muted-foreground"
-                >
-                    {{ m.text }}
-                </div>
-
-                <!-- The morning look over the farm (FarmWatch): each line opens its page. -->
-                <article
-                    v-else-if="m.role === 'watch'"
-                    class="watch rounded border border-border bg-card px-3 py-2.5 text-sm shadow-xs"
-                >
-                    <p class="mb-1.5 text-xs font-bold text-clay">
-                        {{ t('আজ খেয়াল রাখুন') }}
+                <span
+                    class="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-sidebar-primary text-sidebar-primary-foreground"
+                    ><MomoIcon class="size-6"
+                /></span>
+                <div class="min-w-0 flex-1 leading-tight">
+                    <p class="font-display text-xl text-sidebar-primary">
+                        {{ t('মোমো') }}
                     </p>
-                    <ul class="space-y-1.5">
-                        <li
-                            v-for="(w, wi) in watchLines(m.text)"
-                            :key="wi"
-                            class="flex gap-2"
-                        >
-                            <span
-                                class="mt-1 size-3.5 shrink-0 rounded-[3px] border-[1.5px] border-clay"
-                                aria-hidden="true"
-                            />
-                            <Link
-                                :href="w.href"
-                                class="block min-w-0 flex-1 rounded-md hover:bg-muted"
-                                @click="setOpen(false)"
-                            >
-                                <span class="font-medium">{{ w.title }}</span>
-                                <span
-                                    v-if="w.detail"
-                                    class="block text-xs text-muted-foreground"
-                                    >{{ w.detail }}</span
-                                >
-                            </Link>
-                        </li>
-                    </ul>
-                </article>
-
-                <div
-                    v-else
-                    :class="[
-                        'relative flex flex-col gap-1.5',
-                        m.role === 'user' ? 'items-end' : 'items-start',
-                    ]"
-                >
-                    <span
-                        v-if="m.role === 'assistant'"
-                        class="absolute top-1 -left-11 w-9 text-center text-[10px] leading-tight font-semibold text-clay"
-                        >{{ t('মোমো')
-                        }}<template v-if="m.at"
-                            ><br />{{ clock(m.at) }}</template
-                        ></span
-                    >
-                    <div v-if="m.images.length" class="flex flex-wrap gap-1.5">
-                        <a
-                            v-for="(src, i) in m.images"
-                            :key="src"
-                            :href="src"
-                            target="_blank"
-                            rel="noopener"
-                            class="block size-20 overflow-hidden rounded-lg border border-border"
-                            ><img
-                                :src="src"
-                                :alt="t('ছবি :n', { n: i + 1 })"
-                                class="size-full object-cover"
-                        /></a>
-                    </div>
-                    <p
-                        v-if="m.text"
-                        :class="[
-                            'whitespace-pre-line',
-                            m.role === 'user'
-                                ? 'chit max-w-[85%] px-3 py-2 text-sm'
-                                : 'ink w-full font-display',
-                        ]"
-                    >
-                        <template v-for="(part, pi) in pieces(m.text)" :key="pi"
-                            ><Link
-                                v-if="part.internal"
-                                :href="part.href"
-                                class="font-medium underline underline-offset-2"
-                                @click="openPage"
-                                >{{ part.label }}</Link
-                            ><a
-                                v-else-if="part.href"
-                                :href="part.href"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="font-medium underline underline-offset-2"
-                                >{{ part.label }}</a
-                            ><template v-else>{{
-                                part.label
-                            }}</template></template
-                        >
+                    <p class="truncate text-[11px] opacity-80">
+                        {{
+                            t('খামারের হিসাব খাতা · আপনার নামে, আপনার অনুমতিতে')
+                        }}
                     </p>
-
-                    <div
-                        v-if="
-                            m.choices.length &&
-                            m.id === agent.messages.at(-1)?.id
-                        "
-                        class="flex flex-wrap gap-1.5"
-                    >
-                        <button
-                            v-for="c in m.choices"
-                            :key="c"
-                            type="button"
-                            class="rounded-full border border-primary px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/10 disabled:opacity-50"
-                            :disabled="agent.waiting || agent.sending"
-                            @click="choose(c)"
-                        >
-                            {{ c }}
-                        </button>
-                    </div>
-
-                    <!-- Slips -->
-                    <template v-for="id in m.drafts" :key="id">
-                        <article
-                            v-if="agent.drafts[id]"
-                            :class="[
-                                'slip relative w-full border border-border bg-card px-3 py-2.5 text-sm',
-                                `is-${agent.drafts[id].status}`,
-                            ]"
-                        >
-                            <!-- A seal: green when it is in the khata, red when it never got there or was taken back. -->
-                            <p
-                                v-if="agent.drafts[id].status !== 'pending'"
-                                class="stamp"
-                            >
-                                <CircleCheck
-                                    v-if="agent.drafts[id].status === 'saved'"
-                                    class="size-5"
-                                />
-                                <CircleX v-else class="size-5" />
-                                <span>{{ statusLabel(agent.drafts[id]) }}</span>
-                            </p>
-
-                            <header
-                                class="mb-1.5 flex items-baseline justify-between gap-2 border-b border-border pb-1.5"
-                            >
-                                <h3 class="min-w-0 font-display text-base">
-                                    {{ t('ক্যাশ মেমো') }} ·
-                                    {{ agent.drafts[id].title ?? t('এন্ট্রি') }}
-                                    <span
-                                        v-if="agent.drafts[id].result?.number"
-                                        class="font-sans text-xs font-semibold"
-                                        >·
-                                        {{
-                                            agent.drafts[id].result?.number
-                                        }}</span
-                                    >
-                                </h3>
-                                <span
-                                    v-if="agent.drafts[id].status === 'pending'"
-                                    class="shrink-0 text-[11px] text-muted-foreground"
-                                    >{{ t('খসড়া') }}</span
-                                >
-                            </header>
-
-                            <p
-                                v-if="agent.drafts[id].preview.description"
-                                class="font-medium"
-                            >
-                                {{ agent.drafts[id].preview.description }}
-                            </p>
-                            <p
-                                v-if="agent.drafts[id].preview.message"
-                                class="text-sm"
-                            >
-                                {{
-                                    agent.drafts[id].status === 'pending'
-                                        ? t('রাখলে: :m', {
-                                              m: agent.drafts[id].preview
-                                                  .message as string,
-                                          })
-                                        : agent.drafts[id].preview.message
-                                }}
-                            </p>
-                            <ul class="my-1 space-y-0.5">
-                                <li
-                                    v-for="(line, li) in mainLines(
-                                        agent.drafts[id],
-                                    )"
-                                    :key="li"
-                                    class="flex justify-between gap-3"
-                                >
-                                    <span class="min-w-0"
-                                        >{{ plainAccount(line.account)
-                                        }}<span
-                                            v-if="line.cost_center"
-                                            class="text-muted-foreground"
-                                        >
-                                            · {{ line.cost_center }}</span
-                                        ><span
-                                            v-if="line.memo"
-                                            class="block text-xs text-muted-foreground"
-                                            >{{ line.memo }}</span
-                                        ></span
-                                    >
-                                    <span
-                                        class="shrink-0 font-semibold whitespace-nowrap tabular-nums"
-                                        >{{ money(lineAmount(line)) }}</span
-                                    >
-                                </li>
-                            </ul>
-                            <p class="text-xs text-muted-foreground">
-                                <span v-if="agent.drafts[id].preview.date">{{
-                                    day(agent.drafts[id].preview.date)
-                                }}</span>
-                                <span v-if="otherSide(agent.drafts[id])">
-                                    · {{ otherSide(agent.drafts[id]) }}</span
-                                >
-                                <span v-if="agent.drafts[id].preview.party">
-                                    · {{ agent.drafts[id].preview.party }}</span
-                                >
-                                <span
-                                    v-if="agent.drafts[id].preview.item?.after"
-                                >
-                                    · {{ t('স্টক') }}:
-                                    {{
-                                        qty(
-                                            agent.drafts[id].preview.item
-                                                ?.before?.qty,
-                                        )
-                                    }}
-                                    →
-                                    {{
-                                        qty(
-                                            agent.drafts[id].preview.item?.after
-                                                ?.qty,
-                                            agent.drafts[id].preview.item?.unit,
-                                        )
-                                    }}</span
-                                >
-                                <span v-if="agent.drafts[id].preview.cancels">
-                                    ·
-                                    {{
-                                        t(':number উল্টো এন্ট্রিতে বাতিল হবে', {
-                                            number: agent.drafts[id].preview
-                                                .cancels,
-                                        })
-                                    }}</span
-                                >
-                            </p>
-
-                            <div
-                                v-if="agent.drafts[id].status === 'pending'"
-                                class="mt-2 flex gap-2"
-                            >
-                                <button
-                                    type="button"
-                                    class="slip-btn flex-1 bg-primary text-primary-foreground"
-                                    :disabled="agent.busyDraft === id"
-                                    @click="
-                                        draftAction(agent.drafts[id], 'confirm')
-                                    "
-                                >
-                                    <LoaderCircle
-                                        v-if="agent.busyDraft === id"
-                                        class="size-4 animate-spin"
-                                    />
-                                    {{ t('ঠিক আছে, খাতায় তুলুন') }}
-                                </button>
-                                <button
-                                    type="button"
-                                    class="slip-btn border border-destructive/40 text-destructive"
-                                    :disabled="agent.busyDraft === id"
-                                    @click="
-                                        draftAction(agent.drafts[id], 'discard')
-                                    "
-                                >
-                                    <X class="size-4" />{{ t('বাতিল') }}
-                                </button>
-                            </div>
-                            <p
-                                v-if="agent.drafts[id].status === 'pending'"
-                                class="mt-1.5 text-[11px] text-muted-foreground"
-                            >
-                                {{ t('বদলাতে চাইলে নিচে লিখুন কী বদলাবে।') }}
-                            </p>
-
-                            <div
-                                v-if="agent.drafts[id].status === 'saved'"
-                                class="mt-2 flex gap-2"
-                            >
-                                <Link
-                                    v-if="agent.drafts[id].link"
-                                    :href="agent.drafts[id].link as string"
-                                    class="slip-btn flex-1 border border-border"
-                                    >{{ t('খাতায় দেখুন') }}</Link
-                                >
-                                <button
-                                    v-if="agent.drafts[id].can_undo"
-                                    type="button"
-                                    class="slip-btn flex-1 border border-destructive/60 text-destructive"
-                                    :disabled="agent.busyDraft === id"
-                                    @click="undo(agent.drafts[id])"
-                                >
-                                    <RotateCcw class="size-4" />{{
-                                        t('ফিরিয়ে নিন')
-                                    }}
-                                </button>
-                            </div>
-                        </article>
-                    </template>
                 </div>
-            </template>
-
-            <div
-                v-if="agent.waiting"
-                class="flex items-center gap-2 text-sm text-muted-foreground"
-            >
-                <LoaderCircle class="size-4 animate-spin" />
-                {{ t('মোমো দেখছে…') }}
-            </div>
-        </div>
-
-        <footer class="border-t border-border bg-accent px-2.5 pt-2 pb-2.5">
-            <div v-if="photos.length" class="mb-2 flex gap-1.5">
-                <div
-                    v-for="(p, i) in photos"
-                    :key="p.url"
-                    class="relative size-14 overflow-hidden rounded-lg border border-border"
-                >
-                    <img :src="p.url" alt="" class="size-full object-cover" />
-                    <button
-                        type="button"
-                        class="absolute top-0.5 right-0.5 flex size-5 items-center justify-center rounded-full bg-black/60 text-white"
-                        :aria-label="t('ছবি সরান')"
-                        @click="removePhoto(i)"
-                    >
-                        <X class="size-3" />
-                    </button>
-                </div>
-            </div>
-            <div class="flex items-end gap-1.5">
                 <button
                     type="button"
-                    class="flex size-11 shrink-0 items-center justify-center rounded-[10px] border border-border bg-card text-foreground disabled:opacity-50"
-                    :aria-label="t('মেমো বা রসিদের ছবি দিন')"
-                    :title="t('মেমো বা রসিদের ছবি দিন')"
-                    :disabled="photos.length >= MAX_PHOTOS"
-                    @click="picker?.click()"
+                    class="head-btn mini-btn"
+                    :title="t('চ্যাট ছোট করুন: নিচের বোতামে থাকবে, কাজ চলবে')"
+                    @click="setOpen(false)"
                 >
-                    <Camera class="size-5" />
+                    <Minus class="size-4" />
+                    <span>{{ t('ছোট করুন') }}</span>
                 </button>
-                <input
-                    ref="picker"
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    class="hidden"
-                    @change="addPhotos"
-                />
-                <textarea
-                    ref="box"
-                    v-model="text"
-                    rows="1"
-                    maxlength="2000"
-                    class="min-h-11 flex-1 resize-none rounded-[10px] border border-border bg-card px-3 py-2 text-base leading-snug outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
-                    :placeholder="t('কী হলো লিখুন…')"
-                    @input="grow"
-                    @keydown="onKey"
-                />
-                <button
-                    type="button"
-                    class="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-primary text-primary-foreground disabled:opacity-40"
-                    :aria-label="t('পাঠান')"
-                    :disabled="!canSend"
-                    @click="submit"
-                >
-                    <LoaderCircle
-                        v-if="agent.sending"
-                        class="size-5 animate-spin"
-                    />
-                    <SendHorizontal v-else class="size-5" />
-                </button>
-            </div>
-            <p class="mt-1 px-1 text-[11px] text-muted-foreground">
+            </header>
+
+            <p
+                v-if="agent.loaded && !agent.connected"
+                class="border-b border-border bg-accent px-3 py-2 text-xs text-accent-foreground"
+            >
                 {{
                     t(
-                        'Enter চাপলে নতুন লাইন হয়; পাঠাতে তীর চাপুন। বলতে চাইলে কিবোর্ডের মাইক। “খাতায় তুলুন” না চাপা পর্যন্ত কিছুই খাতায় ওঠে না।',
+                        'মোমো এখনো Klok-এর সাথে যুক্ত হয়নি, তাই উত্তর আসবে না। অ্যাডমিন: সার্ভারের .env-এ KLOK_APP_URL ও KLOK_APP_KEY দিন (Klok-এ klok app key add khamar)।',
                     )
                 }}
             </p>
-        </footer>
-    </section>
+
+            <div
+                class="flex items-center justify-between gap-2 border-b border-border bg-accent px-3 py-1 text-xs text-accent-foreground"
+            >
+                <span>{{ today }}</span>
+                <button
+                    type="button"
+                    class="flex min-h-9 items-center gap-1 rounded-md px-2 font-semibold hover:bg-background/60"
+                    :aria-label="t('নতুন কথা শুরু')"
+                    @click="fresh"
+                >
+                    <SquarePen class="size-3.5" />{{ t('নতুন পাতা') }}
+                </button>
+            </div>
+
+            <!-- A ruled khata page: Momo writes on the lines, the person's words are a green chit. -->
+            <div
+                ref="list"
+                class="agent-list page flex-1 space-y-3.5 overflow-y-auto py-3 pr-3 pl-12"
+            >
+                <div
+                    v-if="agent.loaded && agent.messages.length === 0"
+                    class="rounded-xl bg-muted px-3 py-3 text-sm text-muted-foreground"
+                >
+                    <p class="mb-1 font-medium text-foreground">
+                        {{ t('কী হলো লিখুন, বলুন বা মেমোর ছবি দিন।') }}
+                    </p>
+                    <p>
+                        {{
+                            t(
+                                'যেমন: “aj 3 bosta vushi kinlam 4,200 taka nogod”, “Mithu ke 2,000 dilam”, “ei mashe khabar e koto gelo?”। মোমো আগে একটি স্লিপ দেখাবে; আপনি “খাতায় তুলুন” চাপলে তবেই খাতায় উঠবে।',
+                            )
+                        }}
+                    </p>
+                </div>
+
+                <template v-for="m in agent.messages" :key="m.id">
+                    <div
+                        v-if="m.role === 'note'"
+                        class="mx-auto max-w-[90%] text-center text-xs text-muted-foreground"
+                    >
+                        {{ m.text }}
+                    </div>
+
+                    <!-- The morning look over the farm (FarmWatch): each line opens its page. -->
+                    <article
+                        v-else-if="m.role === 'watch'"
+                        class="watch rounded border border-border bg-card px-3 py-2.5 text-sm shadow-xs"
+                    >
+                        <p class="mb-1.5 text-xs font-bold text-clay">
+                            {{ t('আজ খেয়াল রাখুন') }}
+                        </p>
+                        <ul class="space-y-1.5">
+                            <li
+                                v-for="(w, wi) in watchLines(m.text)"
+                                :key="wi"
+                                class="flex gap-2"
+                            >
+                                <span
+                                    class="mt-1 size-3.5 shrink-0 rounded-[3px] border-[1.5px] border-clay"
+                                    aria-hidden="true"
+                                />
+                                <Link
+                                    :href="w.href"
+                                    class="block min-w-0 flex-1 rounded-md hover:bg-muted"
+                                    @click="setOpen(false)"
+                                >
+                                    <span class="font-medium">{{
+                                        w.title
+                                    }}</span>
+                                    <span
+                                        v-if="w.detail"
+                                        class="block text-xs text-muted-foreground"
+                                        >{{ w.detail }}</span
+                                    >
+                                </Link>
+                            </li>
+                        </ul>
+                    </article>
+
+                    <div
+                        v-else
+                        :class="[
+                            'relative flex flex-col gap-1.5',
+                            m.role === 'user' ? 'items-end' : 'items-start',
+                        ]"
+                    >
+                        <span
+                            v-if="m.role === 'assistant'"
+                            class="absolute top-1 -left-11 w-9 text-center text-[10px] leading-tight font-semibold text-clay"
+                            >{{ t('মোমো')
+                            }}<template v-if="m.at"
+                                ><br />{{ clock(m.at) }}</template
+                            ></span
+                        >
+                        <div
+                            v-if="m.images.length"
+                            class="flex flex-wrap gap-1.5"
+                        >
+                            <a
+                                v-for="(src, i) in m.images"
+                                :key="src"
+                                :href="src"
+                                target="_blank"
+                                rel="noopener"
+                                class="block size-20 overflow-hidden rounded-lg border border-border"
+                                ><img
+                                    :src="src"
+                                    :alt="t('ছবি :n', { n: i + 1 })"
+                                    class="size-full object-cover"
+                            /></a>
+                        </div>
+                        <p
+                            v-if="m.text"
+                            :class="[
+                                'whitespace-pre-line',
+                                m.role === 'user'
+                                    ? 'chit max-w-[85%] px-3 py-2 text-sm'
+                                    : 'ink w-full font-display',
+                            ]"
+                        >
+                            <template
+                                v-for="(part, pi) in pieces(m.text)"
+                                :key="pi"
+                                ><Link
+                                    v-if="part.internal"
+                                    :href="part.href"
+                                    class="font-medium underline underline-offset-2"
+                                    @click="openPage"
+                                    >{{ part.label }}</Link
+                                ><a
+                                    v-else-if="part.href"
+                                    :href="part.href"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="font-medium underline underline-offset-2"
+                                    >{{ part.label }}</a
+                                ><template v-else>{{
+                                    part.label
+                                }}</template></template
+                            >
+                        </p>
+
+                        <div
+                            v-if="
+                                m.choices.length &&
+                                m.id === agent.messages.at(-1)?.id
+                            "
+                            class="flex flex-wrap gap-1.5"
+                        >
+                            <button
+                                v-for="c in m.choices"
+                                :key="c"
+                                type="button"
+                                class="rounded-full border border-primary px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/10 disabled:opacity-50"
+                                :disabled="agent.waiting || agent.sending"
+                                @click="choose(c)"
+                            >
+                                {{ c }}
+                            </button>
+                        </div>
+
+                        <!-- Slips -->
+                        <template v-for="id in m.drafts" :key="id">
+                            <article
+                                v-if="agent.drafts[id]"
+                                :class="[
+                                    'slip relative w-full border border-border bg-card px-3 py-2.5 text-sm',
+                                    `is-${agent.drafts[id].status}`,
+                                ]"
+                            >
+                                <!-- A seal: green when it is in the khata, red when it never got there or was taken back. -->
+                                <p
+                                    v-if="agent.drafts[id].status !== 'pending'"
+                                    class="stamp"
+                                >
+                                    <CircleCheck
+                                        v-if="
+                                            agent.drafts[id].status === 'saved'
+                                        "
+                                        class="size-5"
+                                    />
+                                    <CircleX v-else class="size-5" />
+                                    <span>{{
+                                        statusLabel(agent.drafts[id])
+                                    }}</span>
+                                </p>
+
+                                <header
+                                    class="mb-1.5 flex items-baseline justify-between gap-2 border-b border-border pb-1.5"
+                                >
+                                    <h3 class="min-w-0 font-display text-base">
+                                        {{ t('ক্যাশ মেমো') }} ·
+                                        {{
+                                            agent.drafts[id].title ?? t('এন্ট্রি')
+                                        }}
+                                        <span
+                                            v-if="
+                                                agent.drafts[id].result?.number
+                                            "
+                                            class="font-sans text-xs font-semibold"
+                                            >·
+                                            {{
+                                                agent.drafts[id].result?.number
+                                            }}</span
+                                        >
+                                    </h3>
+                                    <span
+                                        v-if="
+                                            agent.drafts[id].status ===
+                                            'pending'
+                                        "
+                                        class="shrink-0 text-[11px] text-muted-foreground"
+                                        >{{ t('খসড়া') }}</span
+                                    >
+                                </header>
+
+                                <p
+                                    v-if="agent.drafts[id].preview.description"
+                                    class="font-medium"
+                                >
+                                    {{ agent.drafts[id].preview.description }}
+                                </p>
+                                <p
+                                    v-if="agent.drafts[id].preview.message"
+                                    class="text-sm"
+                                >
+                                    {{
+                                        agent.drafts[id].status === 'pending'
+                                            ? t('রাখলে: :m', {
+                                                  m: agent.drafts[id].preview
+                                                      .message as string,
+                                              })
+                                            : agent.drafts[id].preview.message
+                                    }}
+                                </p>
+                                <ul class="my-1 space-y-0.5">
+                                    <li
+                                        v-for="(line, li) in mainLines(
+                                            agent.drafts[id],
+                                        )"
+                                        :key="li"
+                                        class="flex justify-between gap-3"
+                                    >
+                                        <span class="min-w-0"
+                                            >{{ plainAccount(line.account)
+                                            }}<span
+                                                v-if="line.cost_center"
+                                                class="text-muted-foreground"
+                                            >
+                                                · {{ line.cost_center }}</span
+                                            ><span
+                                                v-if="line.memo"
+                                                class="block text-xs text-muted-foreground"
+                                                >{{ line.memo }}</span
+                                            ></span
+                                        >
+                                        <span
+                                            class="shrink-0 font-semibold whitespace-nowrap tabular-nums"
+                                            >{{ money(lineAmount(line)) }}</span
+                                        >
+                                    </li>
+                                </ul>
+                                <p class="text-xs text-muted-foreground">
+                                    <span
+                                        v-if="agent.drafts[id].preview.date"
+                                        >{{
+                                            day(agent.drafts[id].preview.date)
+                                        }}</span
+                                    >
+                                    <span v-if="otherSide(agent.drafts[id])">
+                                        ·
+                                        {{ otherSide(agent.drafts[id]) }}</span
+                                    >
+                                    <span v-if="agent.drafts[id].preview.party">
+                                        ·
+                                        {{
+                                            agent.drafts[id].preview.party
+                                        }}</span
+                                    >
+                                    <span
+                                        v-if="
+                                            agent.drafts[id].preview.item?.after
+                                        "
+                                    >
+                                        · {{ t('স্টক') }}:
+                                        {{
+                                            qty(
+                                                agent.drafts[id].preview.item
+                                                    ?.before?.qty,
+                                            )
+                                        }}
+                                        →
+                                        {{
+                                            qty(
+                                                agent.drafts[id].preview.item
+                                                    ?.after?.qty,
+                                                agent.drafts[id].preview.item
+                                                    ?.unit,
+                                            )
+                                        }}</span
+                                    >
+                                    <span
+                                        v-if="agent.drafts[id].preview.cancels"
+                                    >
+                                        ·
+                                        {{
+                                            t(
+                                                ':number উল্টো এন্ট্রিতে বাতিল হবে',
+                                                {
+                                                    number: agent.drafts[id]
+                                                        .preview.cancels,
+                                                },
+                                            )
+                                        }}</span
+                                    >
+                                </p>
+
+                                <div
+                                    v-if="agent.drafts[id].status === 'pending'"
+                                    class="mt-2 flex gap-2"
+                                >
+                                    <button
+                                        type="button"
+                                        class="slip-btn flex-1 bg-primary text-primary-foreground"
+                                        :disabled="agent.busyDraft === id"
+                                        @click="
+                                            draftAction(
+                                                agent.drafts[id],
+                                                'confirm',
+                                            )
+                                        "
+                                    >
+                                        <LoaderCircle
+                                            v-if="agent.busyDraft === id"
+                                            class="size-4 animate-spin"
+                                        />
+                                        {{ t('ঠিক আছে, খাতায় তুলুন') }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="slip-btn border border-destructive/40 text-destructive"
+                                        :disabled="agent.busyDraft === id"
+                                        @click="
+                                            draftAction(
+                                                agent.drafts[id],
+                                                'discard',
+                                            )
+                                        "
+                                    >
+                                        <X class="size-4" />{{ t('বাতিল') }}
+                                    </button>
+                                </div>
+                                <p
+                                    v-if="agent.drafts[id].status === 'pending'"
+                                    class="mt-1.5 text-[11px] text-muted-foreground"
+                                >
+                                    {{ t('বদলাতে চাইলে নিচে লিখুন কী বদলাবে।') }}
+                                </p>
+
+                                <div
+                                    v-if="agent.drafts[id].status === 'saved'"
+                                    class="mt-2 flex gap-2"
+                                >
+                                    <Link
+                                        v-if="agent.drafts[id].link"
+                                        :href="agent.drafts[id].link as string"
+                                        class="slip-btn flex-1 border border-border"
+                                        >{{ t('খাতায় দেখুন') }}</Link
+                                    >
+                                    <button
+                                        v-if="agent.drafts[id].can_undo"
+                                        type="button"
+                                        class="slip-btn flex-1 border border-destructive/60 text-destructive"
+                                        :disabled="agent.busyDraft === id"
+                                        @click="undo(agent.drafts[id])"
+                                    >
+                                        <RotateCcw class="size-4" />{{
+                                            t('ফিরিয়ে নিন')
+                                        }}
+                                    </button>
+                                </div>
+                            </article>
+                        </template>
+                    </div>
+                </template>
+
+                <div
+                    v-if="agent.waiting"
+                    class="flex items-center gap-2 text-sm text-muted-foreground"
+                >
+                    <LoaderCircle class="size-4 animate-spin" />
+                    {{ t('মোমো দেখছে…') }}
+                </div>
+            </div>
+
+            <footer class="border-t border-border bg-accent px-2.5 pt-2 pb-2.5">
+                <div v-if="photos.length" class="mb-2 flex gap-1.5">
+                    <div
+                        v-for="(p, i) in photos"
+                        :key="p.url"
+                        class="relative size-14 overflow-hidden rounded-lg border border-border"
+                    >
+                        <img
+                            :src="p.url"
+                            alt=""
+                            class="size-full object-cover"
+                        />
+                        <button
+                            type="button"
+                            class="absolute top-0.5 right-0.5 flex size-5 items-center justify-center rounded-full bg-black/60 text-white"
+                            :aria-label="t('ছবি সরান')"
+                            @click="removePhoto(i)"
+                        >
+                            <X class="size-3" />
+                        </button>
+                    </div>
+                </div>
+                <div class="flex items-end gap-1.5">
+                    <button
+                        type="button"
+                        class="flex size-11 shrink-0 items-center justify-center rounded-[10px] border border-border bg-card text-foreground disabled:opacity-50"
+                        :aria-label="t('মেমো বা রসিদের ছবি দিন')"
+                        :title="t('মেমো বা রসিদের ছবি দিন')"
+                        :disabled="photos.length >= MAX_PHOTOS"
+                        @click="picker?.click()"
+                    >
+                        <Camera class="size-5" />
+                    </button>
+                    <input
+                        ref="picker"
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        class="hidden"
+                        @change="addPhotos"
+                    />
+                    <textarea
+                        ref="box"
+                        v-model="text"
+                        rows="1"
+                        maxlength="2000"
+                        class="min-h-11 flex-1 resize-none rounded-[10px] border border-border bg-card px-3 py-2 text-base leading-snug outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
+                        :placeholder="t('কী হলো লিখুন…')"
+                        @input="grow"
+                        @keydown="onKey"
+                    />
+                    <button
+                        type="button"
+                        class="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-primary text-primary-foreground disabled:opacity-40"
+                        :aria-label="t('পাঠান')"
+                        :disabled="!canSend"
+                        @click="submit"
+                    >
+                        <LoaderCircle
+                            v-if="agent.sending"
+                            class="size-5 animate-spin"
+                        />
+                        <SendHorizontal v-else class="size-5" />
+                    </button>
+                </div>
+                <p class="mt-1 px-1 text-[11px] text-muted-foreground">
+                    {{
+                        t(
+                            'Enter চাপলে নতুন লাইন হয়; পাঠাতে তীর চাপুন। বলতে চাইলে কিবোর্ডের মাইক। “খাতায় তুলুন” না চাপা পর্যন্ত কিছুই খাতায় ওঠে না।',
+                        )
+                    }}
+                </p>
+            </footer>
+        </section>
+    </Transition>
 </template>
 
 <style scoped>
 @reference '../../css/app.css';
+
+/*
+ * Opening and closing (owner 10 Dec: "animation shundor kore dio zeno khule bondho hoi"): the khata page
+ * rises out of the button's corner, tilted a touch like a page laid down, and folds back into it; the
+ * button tips away and springs back. With reduced motion only the fade stays.
+ */
+.momo-page-enter-active {
+    transition:
+        opacity 340ms cubic-bezier(0.16, 1, 0.3, 1),
+        transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.momo-page-leave-active {
+    transition:
+        opacity 200ms cubic-bezier(0.5, 0, 0.75, 0),
+        transform 200ms cubic-bezier(0.5, 0, 0.75, 0);
+}
+
+.momo-page-enter-from,
+.momo-page-leave-to {
+    opacity: 0;
+    transform: translateY(28px) scale(0.94) rotate(1.5deg);
+}
+
+.agent-panel {
+    transform-origin: bottom right;
+}
+
+.momo-fab-enter-active {
+    transition:
+        opacity 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 80ms,
+        transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 80ms;
+}
+
+.momo-fab-leave-active {
+    transition:
+        opacity 150ms ease-in,
+        transform 150ms ease-in;
+}
+
+.momo-fab-enter-from,
+.momo-fab-leave-to {
+    opacity: 0;
+    transform: scale(0.4) rotate(-25deg);
+}
+
+.agent-fab {
+    transform-origin: 85% 70%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .momo-page-enter-from,
+    .momo-page-leave-to,
+    .momo-fab-enter-from,
+    .momo-fab-leave-to {
+        transform: none;
+    }
+}
 
 .agent-fab {
     bottom: calc(5.25rem + env(safe-area-inset-bottom));
