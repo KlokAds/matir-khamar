@@ -522,5 +522,14 @@
     ":numbers একই দিনে একই টাকা: দুবার উঠেছে?": ":numbers: same day, same amount. Booked twice?",
     ":desc · ভুল হলে একটি বাতিল করুন (মোমোকে বলুন)": ":desc · if it is a mistake, cancel one (ask Momo)",
     "দুধ কমছে": "Milk is going down",
-    "গত ৩ দিনে দিনে গড়ে :now লিটার, আগের সপ্তাহে :was লিটার · গাভীর খাবার ও শরীর দেখুন": ":now litres a day over the last 3 days, :was the week before · check the cows' feed and health"
+    "গত ৩ দিনে দিনে গড়ে :now লিটার, আগের সপ্তাহে :was লিটার · গাভীর খাবার ও শরীর দেখুন": ":now litres a day over the last 3 days, :was the week before · check the cows' feed and health",
+    "অ্যাডমিন: সার্ভারের .env-এ KLOK_APP_URL ও KLOK_APP_KEY দিন।": "Admin: set KLOK_APP_URL and KLOK_APP_KEY in the server's .env.",
+    "একটু পরে মোমোকে আবার বলুন।": "Tell Momo again in a little while.",
+    "Klok রিপোর্টটি নিল না (:status)।": "Klok did not take the report (:status).",
+    "সমস্যা Klok-কে জানানো": "Report the problem to Klok",
+    "Klok-কে জানানো হবে: “:title”। ঠিক হলে এই চ্যাটে জানাবে।": "Klok will be told: “:title”. You will hear in this chat when it is fixed.",
+    "আপনার জানানো সমস্যা ঠিক হয়েছে: “:title”": "The problem you reported is fixed: “:title”",
+    "আপনার জানানো সমস্যা নিয়ে Klok-এর উত্তর: “:title”": "Klok's answer on the problem you reported: “:title”",
+    "আপনার জানানো সমস্যাটি মালিক দেখবেন: “:title”": "The owner will look at the problem you reported: “:title”",
+    "মোমো": "Momo"
 }

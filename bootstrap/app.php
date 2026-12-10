@@ -24,7 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Notification buttons post from the service worker with a signed link instead of a form token.
         // Klok's hub answers the assistant chat server to server, signed with this app's key.
-        $middleware->validateCsrfTokens(except: ['reminders/*/act/*', 'push/received', 'agent/callback']);
+        $middleware->validateCsrfTokens(except: ['reminders/*/act/*', 'push/received', 'agent/callback', 'agent/problem']);
 
         // Every request (pages, /up pings) may start the scheduler once a minute: no hPanel cron needed.
         $middleware->append(RunWebCron::class);

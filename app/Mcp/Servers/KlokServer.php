@@ -17,6 +17,7 @@ use App\Mcp\Tools\ListCostCenters;
 use App\Mcp\Tools\ListEntries;
 use App\Mcp\Tools\ListParties;
 use App\Mcp\Tools\PeriodSummary;
+use App\Mcp\Tools\ReportProblem;
 use App\Mcp\Tools\StockOnHand;
 use App\Mcp\Tools\TeamAndSecurity;
 use Laravel\Mcp\Server;
@@ -73,6 +74,7 @@ class KlokServer extends Server
         FindRecords::class,
         AppAction::class,
         EndSession::class,
+        ReportProblem::class,
     ];
 
     protected array $tools = self::TOOLS;

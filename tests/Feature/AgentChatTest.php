@@ -4,6 +4,7 @@ use App\Enums\Role;
 use App\Models\Account;
 use App\Models\AgentDraft;
 use App\Models\AgentMessage;
+use App\Models\AgentProblem;
 use App\Models\AgentTurn;
 use App\Models\AppNotification;
 use App\Models\AuditLog;
@@ -44,6 +45,10 @@ beforeEach(function () {
     // The hub takes every question; what it was sent is kept for the checks.
     $this->sent = [];
     Http::fake(['hub.test/*' => function (HttpRequest $request) {
+        if (str_ends_with($request->url(), '/api/app-agent/problems')) {
+            return Http::response(['problem_id' => 42], 202);
+        }
+
         $this->sent[] = $request->data();
 
         return Http::response(['turn_id' => $request->data()['turn_id'] ?? null, 'status' => 'queued'], 202);
@@ -413,4 +418,37 @@ it('keeps the team and sign-ins from a role that may not read the audit log', fu
     [, $token] = ($this->ask)($this->manager);
     $response = ($this->tool)($token, 'team_and_security')->assertOk();
     expect($response->json('result.isError'))->toBeTrue();
+});
+
+// --- Problems reported to Klok (owner, 10 Dec: "bug ... chat e dile ... Klok ke janabe Klok seta fix korbe") ----------
+
+it('reports a problem to Klok only on the tap, and tells the person when Klok has fixed it', function () {
+    [$turn, $token] = ($this->ask)($this->manager, 'khoroch rakhte gele error ashe');
+
+    $draft = ($this->tool)($token, 'report_problem', [
+        'title' => 'খরচ রাখতে গেলে error', 'what_happened' => 'রাখুন চাপলে লাল error আসে',
+        'page' => '/entries/create', 'error_text' => 'Server Error 500',
+    ])->json('result.structuredContent');
+    Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/api/app-agent/problems'));
+    expect(AgentProblem::query()->count())->toBe(0);
+
+    ($this->answer)($turn, ['reply' => 'স্লিপ বানালাম', 'drafts' => [$draft['draft_id']]]);
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$draft['draft_id']}/confirm")->assertOk();
+
+    $problem = AgentProblem::query()->sole();
+    expect($problem->status)->toBe('sent')->and($problem->problem_id)->toBe(42);
+    Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/api/app-agent/problems')
+        && $r['scope'] === 'khamar' && $r['ref'] === $problem->id && $r['errors'][0] === 'Server Error 500'
+        && str_ends_with($r['hook'], '/agent/problem') && $r['reporter']['id'] === (string) $this->manager->id);
+
+    $json = json_encode(['problem_id' => 42, 'status' => 'fixed', 'note' => 'রাখুন এখন কাজ করে', 'ref' => $problem->id]);
+    $this->call('POST', '/agent/problem', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
+        'HTTP_X_KLOK_SIGNATURE' => 'sha256=wrong'], $json)->assertStatus(401);
+    $this->call('POST', '/agent/problem', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json',
+        'HTTP_X_KLOK_SIGNATURE' => 'sha256='.hash_hmac('sha256', $json, 'klokapp_testkey')], $json)->assertOk();
+
+    expect($problem->fresh()->status)->toBe('fixed');
+    $note = AgentMessage::query()->where('user_id', $this->manager->id)->where('role', 'note')->latest('id')->first();
+    expect($note->text)->toContain('ঠিক হয়েছে')->toContain('রাখুন এখন কাজ করে');
+    expect(AppNotification::query()->where('user_id', $this->manager->id)->where('tag', 'agent-problem-'.$problem->id)->exists())->toBeTrue();
 });

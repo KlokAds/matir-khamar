@@ -9,6 +9,7 @@ use App\Mcp\Tools\KlokTool;
 use App\Mcp\Tools\KlokToolError;
 use App\Models\AgentDraft;
 use App\Models\AgentMessage;
+use App\Models\AgentProblem;
 use App\Models\AgentTurn;
 use App\Models\Attachment;
 use App\Models\JournalEntry;
@@ -131,6 +132,50 @@ class AgentController extends Controller
         }
 
         $this->applyAnswer($turn, $data);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Klok's answer on a reported problem (signed with this app's key): the person hears it in the chat and the bell. */
+    public function problem(Request $request, KlokHub $hub): JsonResponse
+    {
+        if (! $hub->signedBy($request->getContent(), $request->header('X-Klok-Signature'))) {
+            return response()->json(['error' => 'bad signature'], 401);
+        }
+
+        $data = $request->validate([
+            'ref' => ['required', 'string', 'max:40'],
+            'status' => ['required', 'in:fixed,wont_fix,needs_owner'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $problem = AgentProblem::query()->with('user')->whereKey((string) $data['ref'])->first();
+
+        if ($problem === null) {
+            return response()->json(['error' => 'unknown report'], 404);
+        }
+
+        if ($problem->status === $data['status'] && $problem->note === ($data['note'] ?? null)) {
+            return response()->json(['ok' => true]);    // told already
+        }
+
+        $problem->forceFill(['status' => $data['status'], 'note' => $data['note'] ?? null])->save();
+        $user = $problem->user;
+        $locale = app()->getLocale();
+        app()->setLocale($user->locale === 'en' ? 'en' : 'bn');
+
+        try {
+            $title = match ($data['status']) {
+                'fixed' => __('আপনার জানানো সমস্যা ঠিক হয়েছে: “:title”', ['title' => $problem->title]),
+                'wont_fix' => __('আপনার জানানো সমস্যা নিয়ে Klok-এর উত্তর: “:title”', ['title' => $problem->title]),
+                default => __('আপনার জানানো সমস্যাটি মালিক দেখবেন: “:title”', ['title' => $problem->title]),
+            };
+            $this->note($user, null, trim($title.' '.($data['note'] ?? '')));
+            app(PushSender::class)->toUsers([$user], ['title' => __('মোমো').': '.$title, 'body' => (string) ($data['note'] ?? ''), 'url' => '/dashboard?agent=1', 'tag' => 'agent-problem-'.$problem->id]);
+        } catch (Throwable $e) {
+            report($e);
+        } finally {
+            app()->setLocale($locale);
+        }
 
         return response()->json(['ok' => true]);
     }

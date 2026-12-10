@@ -101,14 +101,14 @@ it('lists the tools, reads marked read-only, and no delete tool', function () {
     expect($tools->keys()->sort()->values()->all())->toBe([
         'add_entry', 'add_stock_movement', 'app_action', 'correct_entry', 'dues_and_debts', 'end_session', 'farm_watch',
         'find_records', 'get_entry', 'list_accounts', 'list_app_actions', 'list_cost_centers', 'list_entries',
-        'list_parties', 'period_summary', 'stock_on_hand', 'team_and_security',
+        'list_parties', 'period_summary', 'report_problem', 'stock_on_hand', 'team_and_security',
     ]);
 
     foreach (['list_cost_centers', 'list_accounts', 'list_parties', 'list_entries', 'get_entry', 'stock_on_hand', 'period_summary', 'dues_and_debts', 'farm_watch', 'find_records', 'list_app_actions', 'team_and_security'] as $read) {
         expect($tools[$read]['annotations']['readOnlyHint'] ?? false)->toBeTrue($read);
     }
 
-    foreach (['add_entry', 'add_stock_movement', 'correct_entry', 'app_action', 'end_session'] as $write) {
+    foreach (['add_entry', 'add_stock_movement', 'correct_entry', 'app_action', 'end_session', 'report_problem'] as $write) {
         expect($tools[$write]['annotations']['readOnlyHint'] ?? false)->toBeFalse($write)
             ->and($tools[$write]['inputSchema']['properties'])->toHaveKey('request_id');
     }
