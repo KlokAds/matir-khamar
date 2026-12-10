@@ -265,32 +265,35 @@ type Piece = { label: string; href?: string; internal?: boolean };
 
 function pieces(text: string): Piece[] {
     const out: Piece[] = [];
-    const re =
-        /(https?:\/\/[^\s<>()"']+[^\s<>()"'.,;:!?।])|((?<![\w/.])\/[a-z][\w/-]*(?:\?[\w=&%-]*)?)/gi;
+    // A full link, the farm's own address written without https:// ("khamar.klokads.com/milk"), or a bare path.
+    const host = location.host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(
+        `(https?:\\/\\/[^\\s<>()"']+[^\\s<>()"'.,;:!?।])|((?<![\\w/.@])${host}(?:\\/[^\\s<>()"']*[^\\s<>()"'.,;:!?।])?)|((?<![\\w/.])\\/[a-z][\\w/-]*(?:\\?[\\w=&%-]*)?)`,
+        'gi',
+    );
     let last = 0;
 
     for (const m of text.matchAll(re)) {
         const at = m.index ?? 0;
         out.push({ label: text.slice(last, at) });
 
-        if (m[1]) {
-            const url = new URL(m[1]);
-            const own = url.origin === location.origin;
-            out.push(
-                own
-                    ? {
-                          label: url.pathname + url.search,
-                          href: url.pathname + url.search,
-                          internal: true,
-                      }
-                    : {
-                          label:
-                              url.host + (url.pathname.length > 1 ? '/…' : ''),
-                          href: m[1],
-                      },
-            );
+        const url = m[1]
+            ? new URL(m[1])
+            : m[2]
+              ? new URL(`${location.protocol}//${m[2]}`)
+              : null;
+
+        if (url === null) {
+            out.push({ label: m[3], href: m[3], internal: true });
+        } else if (url.host === location.host) {
+            // The farm's own page, http or https: it opens here in the app, not in a browser.
+            const path = (url.pathname || '/') + url.search;
+            out.push({ label: path, href: path, internal: true });
         } else {
-            out.push({ label: m[2], href: m[2], internal: true });
+            out.push({
+                label: url.host + (url.pathname.length > 1 ? '/…' : ''),
+                href: m[1],
+            });
         }
 
         last = at + m[0].length;
@@ -299,6 +302,13 @@ function pieces(text: string): Piece[] {
     out.push({ label: text.slice(last) });
 
     return out.filter((p) => p.label !== '');
+}
+
+/** On a phone the chat covers the page, so a tapped page link makes it small to show the page. */
+function openPage(): void {
+    if (window.matchMedia('(max-width: 767px)').matches) {
+        setOpen(false);
+    }
 }
 
 onMounted(() => {
@@ -521,6 +531,7 @@ onMounted(() => {
                                 v-if="part.internal"
                                 :href="part.href"
                                 class="font-medium underline underline-offset-2"
+                                @click="openPage"
                                 >{{ part.label }}</Link
                             ><a
                                 v-else-if="part.href"
