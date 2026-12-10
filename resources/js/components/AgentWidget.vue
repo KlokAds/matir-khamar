@@ -333,15 +333,16 @@ onMounted(() => {
         @click="setOpen(true)"
     >
         <span
-            class="rounded-full bg-sidebar px-2.5 py-1 text-xs font-medium text-sidebar-foreground shadow"
+            class="rounded-full bg-sidebar px-2.5 py-1 text-xs font-medium text-sidebar-foreground shadow dark:bg-sidebar-primary dark:font-semibold dark:text-sidebar-primary-foreground"
             >{{ t('মোমো') }}</span
         >
-        <!-- A khata book: brown cover, turmeric spine (Momo's own icon, not another product's). -->
+        <!-- A khata book: brown cover, turmeric spine (Momo's own icon, not another product's). At night the
+             cover turns turmeric, else it sinks into the dark page (owner 10 Dec: "dark e visible na"). -->
         <span
-            class="relative flex size-14 items-center justify-center rounded-[14px] bg-sidebar text-sidebar-primary shadow-lg ring-4 ring-background transition-transform active:scale-95"
+            class="relative flex size-14 items-center justify-center rounded-[14px] bg-sidebar text-sidebar-primary shadow-lg ring-4 ring-background transition-transform active:scale-95 dark:bg-sidebar-primary dark:text-sidebar-primary-foreground dark:shadow-black/60"
         >
             <span
-                class="absolute inset-y-1.5 left-[7px] w-[3px] rounded-sm bg-sidebar-primary"
+                class="absolute inset-y-1.5 left-[7px] w-[3px] rounded-sm bg-sidebar-primary dark:bg-sidebar-primary-foreground/70"
             />
             <MomoIcon class="size-7" />
             <span
@@ -364,7 +365,7 @@ onMounted(() => {
         :aria-label="t('মোমো')"
     >
         <header
-            class="flex items-center gap-2.5 border-b-4 border-sidebar-primary bg-sidebar px-3 py-2.5 text-sidebar-foreground"
+            class="flex items-center gap-2.5 border-b-4 border-sidebar-primary bg-sidebar px-3 py-2.5 text-sidebar-foreground dark:bg-[oklch(0.3_0.045_60)]"
         >
             <span
                 class="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-sidebar-primary text-sidebar-primary-foreground"
@@ -885,6 +886,18 @@ onMounted(() => {
 .ink {
     font-size: 15px;
     line-height: 28px;
+}
+
+/* At night the page is plain: lines behind the words made them hard to read (owner 10 Dec: "dark e lekha o
+   bujha zacche na ... plain dilei may be valo hobe"). */
+.page:is(.dark *) {
+    background-color: var(--background);
+    background-image: none;
+}
+
+.ink:is(.dark *) {
+    font-family: var(--font-sans);
+    line-height: 1.6;
 }
 
 /* The person's words: a green chit. */
