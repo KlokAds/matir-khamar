@@ -136,12 +136,9 @@ async function submit(): Promise<void> {
 }
 
 function onKey(event: KeyboardEvent): void {
-    // Enter sends on a computer; on a phone Enter is a new line and the arrow sends.
-    if (
-        event.key === 'Enter' &&
-        !event.shiftKey &&
-        window.matchMedia('(pointer: fine)').matches
-    ) {
+    // Enter is always a new line, so a message can have several lines (the owner, 10 Dec); the arrow sends.
+    // On a computer Ctrl+Enter (Cmd+Enter on a Mac) sends too.
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
         void submit();
     }
@@ -203,6 +200,18 @@ async function fresh(): Promise<void> {
         await startNew();
     }
 }
+
+// The chat opens with the cursor in the box, ready to write (the owner, 10 Dec: "focus kore dao").
+watch(
+    () => agent.open,
+    async (open) => {
+        if (open) {
+            await nextTick();
+            box.value?.focus();
+        }
+    },
+    { immediate: true },
+);
 
 watch(
     () => [agent.messages.length, agent.waiting, agent.open],
@@ -294,15 +303,16 @@ onMounted(() => {
                 @click="fresh"
             >
                 <SquarePen class="size-4" />
-                <span class="hidden sm:inline">{{ t('নতুন কথা') }}</span>
+                <span>{{ t('নতুন কথা') }}</span>
             </button>
             <button
                 type="button"
-                class="head-btn"
-                :aria-label="t('ছোট করুন')"
+                class="head-btn mini-btn"
+                :title="t('চ্যাট ছোট করুন: নিচের বোতামে থাকবে, কাজ চলবে')"
                 @click="setOpen(false)"
             >
-                <Minus class="size-5" />
+                <Minus class="size-4" />
+                <span>{{ t('ছোট করুন') }}</span>
             </button>
         </header>
 
@@ -683,7 +693,7 @@ onMounted(() => {
             <p class="mt-1 px-1 text-[11px] text-muted-foreground">
                 {{
                     t(
-                        'বলতে চাইলে ফোনের কিবোর্ডের মাইক চাপুন। কিছুই খাতায় ওঠে না যতক্ষণ না আপনি “রাখুন” চাপেন।',
+                        'Enter চাপলে নতুন লাইন হয়; পাঠাতে তীর চাপুন। বলতে চাইলে কিবোর্ডের মাইক। “রাখুন” না চাপা পর্যন্ত কিছুই খাতায় ওঠে না।',
                     )
                 }}
             </p>
@@ -716,6 +726,10 @@ onMounted(() => {
         border-radius: 1.25rem;
         padding-bottom: 0;
     }
+}
+
+.mini-btn {
+    @apply bg-sidebar-accent font-semibold text-sidebar-accent-foreground ring-1 ring-sidebar-border;
 }
 
 .head-btn {

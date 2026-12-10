@@ -133,6 +133,7 @@ function apply(data: {
     drafts: Record<string, AgentDraft>;
 }): void {
     const lastBefore = agent.messages.at(-1)?.id;
+    const wasLoaded = agent.loaded;
     agent.connected = data.connected;
     agent.waiting = data.waiting;
     agent.messages = data.messages;
@@ -140,9 +141,23 @@ function apply(data: {
     agent.loaded = true;
 
     const last = data.messages.at(-1);
+    const fresh =
+        wasLoaded && last && last.id !== lastBefore && last.role !== 'user';
+    const away = !agent.open || document.visibilityState === 'hidden';
 
-    if (!agent.open && last && last.id !== lastBefore && last.role !== 'user') {
+    if (fresh && away) {
         agent.unread = true;
+        // On top of the page, as the owner asked (10 Dec): the answer came, tap to read it.
+        toast(
+            last.role === 'watch'
+                ? t('সহকারী: আজ খেয়াল রাখুন')
+                : t('সহকারী উত্তর দিয়েছে'),
+            {
+                description: last.text.split('\n')[0].slice(0, 120),
+                duration: 8000,
+                action: { label: t('দেখুন'), onClick: () => setOpen(true) },
+            },
+        );
     }
 
     schedule();
@@ -205,7 +220,9 @@ export async function refresh(): Promise<void> {
         return;
     }
 
-    await call('GET', '/agent/chat');
+    // "open": the person is looking at the chat, so the server sends no phone notification for its answer.
+    const looking = agent.open && document.visibilityState === 'visible';
+    await call('GET', looking ? '/agent/chat?open=1' : '/agent/chat');
 }
 
 export function setOpen(open: boolean): void {

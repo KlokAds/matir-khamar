@@ -14,15 +14,18 @@ use App\Models\Attachment;
 use App\Models\JournalEntry;
 use App\Models\User;
 use App\Services\Ledger;
+use App\Services\PushSender;
 use App\Support\Tr;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 /**
  * The assistant chat behind the AI button. The person writes or sends photos; the question goes
@@ -32,6 +35,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class AgentController extends Controller
 {
+    private const VIEWING = 'agent-viewing:';
+
     /** Who gets the chat: anyone who keeps or reads the books; not an investor-only login. */
     public static function allowed(?User $user): bool
     {
@@ -42,6 +47,11 @@ class AgentController extends Controller
     {
         $user = $this->user($request);
         $this->settleLateTurn($user, $hub);
+
+        // The chat is open on a screen the person is looking at: its answers need no notification.
+        if ($request->boolean('open')) {
+            Cache::put(self::VIEWING.$user->id, true, now()->addSeconds(12));
+        }
 
         return response()->json($this->state($user));
     }
@@ -294,11 +304,11 @@ class AgentController extends Controller
      */
     private function applyAnswer(AgentTurn $turn, array $data): void
     {
-        DB::transaction(function () use ($turn, $data) {
+        $answer = DB::transaction(function () use ($turn, $data) {
             $turn = AgentTurn::query()->lockForUpdate()->findOrFail($turn->id);
 
             if (! $turn->isOpen()) {
-                return;
+                return null;
             }
 
             $error = is_array($data['error'] ?? null) ? array_filter([
@@ -319,7 +329,7 @@ class AgentController extends Controller
                 $reply = trim(($error['why'] ?? __('উত্তর আসেনি।')).' '.($error['fix'] ?? __('একটু পরে আবার লিখুন।')));
             }
 
-            AgentMessage::query()->create([
+            return AgentMessage::query()->create([
                 'user_id' => $turn->user_id,
                 'conversation' => AgentMessage::query()->where('turn_id', $turn->id)->value('conversation') ?? AgentMessage::currentConversation($turn->user),
                 'turn_id' => $turn->id,
@@ -328,6 +338,44 @@ class AgentController extends Controller
                 'drafts' => $drafts ?: null,
             ]);
         });
+
+        if ($answer instanceof AgentMessage) {
+            $this->notify($answer);
+        }
+    }
+
+    /**
+     * The answer on the phone's notification bar and the bell (the owner, 10 Dec: "ai reply korle upore notification
+     * asbe"), unless the person is looking at the chat right now.
+     */
+    private function notify(AgentMessage $answer): void
+    {
+        $user = $answer->user;
+
+        if (Cache::has(self::VIEWING.$user->id)) {
+            return;
+        }
+
+        $locale = app()->getLocale();
+        app()->setLocale($user->locale === 'en' ? 'en' : 'bn');
+
+        try {
+            [$text] = $this->choices($answer);
+            $drafts = count($answer->drafts ?? []);
+
+            app(PushSender::class)->toUsers([$user], [
+                'title' => $answer->role === 'assistant'
+                    ? ($drafts > 0 ? __('সহকারী :count টি স্লিপ বানিয়েছে: দেখে রাখুন', ['count' => $drafts]) : __('সহকারী উত্তর দিয়েছে'))
+                    : __('সহকারী উত্তর দিতে পারেনি'),
+                'body' => Str::limit(preg_replace('/\s+/u', ' ', $text) ?? $text, 140),
+                'url' => '/dashboard?agent=1',
+                'tag' => 'agent-'.$answer->turn_id,
+            ]);
+        } catch (Throwable $e) {
+            report($e);         // a notification that could not go never loses the answer: it is in the chat
+        } finally {
+            app()->setLocale($locale);
+        }
     }
 
     /** A question with no answer for too long: ask the hub, else tell why and what to do. */
