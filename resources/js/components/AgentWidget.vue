@@ -165,13 +165,33 @@ async function submit(): Promise<void> {
     }
 }
 
+/*
+ * On a computer (a mouse and a real keyboard) Enter sends and Shift+Enter is a new line; on a phone Enter stays a
+ * new line and the arrow sends (owner 10 Dec). A key pressed while a Bangla keyboard is still composing a letter
+ * is left alone. Ctrl/Cmd+Enter sends everywhere.
+ */
+const computer =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
 function onKey(event: KeyboardEvent): void {
-    // Enter is always a new line, so a message can have several lines (the owner, 10 Dec); the arrow sends.
-    // On a computer Ctrl+Enter (Cmd+Enter on a Mac) sends too.
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    if (event.key !== 'Enter' || event.isComposing) {
+        return;
+    }
+
+    if (event.ctrlKey || event.metaKey || (computer && !event.shiftKey)) {
         event.preventDefault();
         void submit();
     }
+}
+
+/*
+ * v-model on a textarea waits while a phone keyboard (Gboard, Bangla) is still composing, so the send arrow stayed
+ * grey after the first letters; reading every input lights it from the first letter.
+ */
+function onInput(event: Event): void {
+    text.value = (event.target as HTMLTextAreaElement).value;
+    grow();
 }
 
 /*
@@ -558,14 +578,15 @@ onMounted(() => {
                         }}
                     </p>
                 </div>
+                <!-- Icons only in the header: words there broke it on a phone (owner 10 Dec). -->
                 <button
                     type="button"
-                    class="head-btn mini-btn"
+                    class="head-btn mini-btn size-10"
+                    :aria-label="t('ছোট করুন')"
                     :title="t('চ্যাট ছোট করুন: নিচের বোতামে থাকবে, কাজ চলবে')"
                     @click="setOpen(false)"
                 >
-                    <Minus class="size-4" />
-                    <span>{{ t('ছোট করুন') }}</span>
+                    <Minus class="size-5" />
                 </button>
             </header>
 
@@ -828,7 +849,9 @@ onMounted(() => {
                                 <header
                                     class="mb-1.5 flex items-baseline justify-between gap-2 border-b border-border pb-1.5"
                                 >
-                                    <h3 class="min-w-0 font-display text-base">
+                                    <h3
+                                        class="min-w-0 font-display text-base break-words"
+                                    >
                                         {{ t('ক্যাশ মেমো') }} ·
                                         {{
                                             agent.drafts[id].title ??
@@ -1105,17 +1128,17 @@ onMounted(() => {
                     />
                     <textarea
                         ref="box"
-                        v-model="text"
+                        :value="text"
                         rows="1"
                         maxlength="2000"
                         class="min-h-11 flex-1 resize-none rounded-[10px] border border-border bg-card px-3 py-2 text-base leading-snug outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
                         :placeholder="t('কী হলো লিখুন…')"
-                        @input="grow"
+                        @input="onInput"
                         @keydown="onKey"
                     />
                     <button
                         type="button"
-                        class="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-primary text-primary-foreground disabled:opacity-40"
+                        class="flex size-11 shrink-0 items-center justify-center rounded-[10px] border border-primary bg-primary text-primary-foreground disabled:border-border disabled:bg-card disabled:text-muted-foreground"
                         :aria-label="t('পাঠান')"
                         :disabled="!canSend"
                         @click="submit"
@@ -1129,9 +1152,13 @@ onMounted(() => {
                 </div>
                 <p class="mt-1 px-1 text-[11px] text-muted-foreground">
                     {{
-                        t(
-                            'Enter চাপলে নতুন লাইন হয়; পাঠাতে তীর চাপুন। বলতে চাইলে কিবোর্ডের মাইক। “খাতায় তুলুন” না চাপা পর্যন্ত কিছুই খাতায় ওঠে না।',
-                        )
+                        computer
+                            ? t(
+                                  'Enter চাপলে পাঠানো হয়, Shift+Enter নতুন লাইন। “খাতায় তুলুন” না চাপা পর্যন্ত কিছুই খাতায় ওঠে না।',
+                              )
+                            : t(
+                                  'Enter চাপলে নতুন লাইন হয়; পাঠাতে তীর চাপুন। বলতে চাইলে কিবোর্ডের মাইক। “খাতায় তুলুন” না চাপা পর্যন্ত কিছুই খাতায় ওঠে না।',
+                              )
                     }}
                 </p>
             </footer>
