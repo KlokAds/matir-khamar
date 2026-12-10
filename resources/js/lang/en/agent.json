@@ -1,6 +1,5 @@
 {
     ":number উল্টো এন্ট্রিতে বাতিল হবে": ":number will be cancelled by a reversal",
-    "Enter চাপলে নতুন লাইন হয়; পাঠাতে তীর চাপুন। বলতে চাইলে কিবোর্ডের মাইক। “রাখুন” না চাপা পর্যন্ত কিছুই খাতায় ওঠে না।": "Enter makes a new line; tap the arrow to send. To speak, use the keyboard's mic. Nothing goes into the books until you tap “Save”.",
     "Klok দিয়ে": "via Klok",
     "আগের কথা মোমো আর মনে রাখবে না। রাখা এন্ট্রিগুলো খাতায় যেমন আছে তেমনই থাকবে।": "Momo will not remember the earlier chat. Saved entries stay in the books as they are.",
     "আজ খেয়াল রাখুন": "Keep an eye on today",
@@ -17,7 +16,6 @@
     "ছবি সরান": "Remove photo",
     "ছোট করুন": "Minimize",
     "জমা": "Into",
-    "ঠিক আছে, রাখুন": "OK, save it",
     "থেকে": "From",
     "দেখুন": "See",
     "নতুন কথা": "New chat",
@@ -40,13 +38,18 @@
     "মোমো দিয়ে": "via Momo",
     "মোমো দেখছে…": "Momo is looking…",
     "মোমো: আজ খেয়াল রাখুন": "Momo: keep an eye on today",
-    "যেমন: “aj 3 bosta vushi kinlam 4,200 taka nogod”, “Mithu ke 2,000 dilam”, “ei mashe khabar e koto gelo?”। মোমো আগে একটি স্লিপ দেখাবে; আপনি “রাখুন” চাপলে তবেই খাতায় উঠবে।": "For example: “bought 3 bags of bran for 4,200 taka cash”, “gave Mithu 2,000”, “how much went on feed this month?”. Momo shows a slip first; it goes into the books only when you tap “Save”.",
     "রাখলে: :m": "If saved: :m",
     "রাখা হয়েছে": "Saved",
-    "রাখার আগে দেখুন": "Check before saving",
     "সময় পার হয়ে গেছে": "Expired",
     "স্টক": "Stock",
     "হয়ে গেছে": "Done",
-    "হিসাব সহকারী · আপনার নামে, আপনার অনুমতিতে": "Accounts assistant · as you, with your permissions",
-    "হ্যাঁ, ফিরিয়ে নিন": "Yes, take it back"
+    "হ্যাঁ, ফিরিয়ে নিন": "Yes, take it back",
+    "Enter চাপলে নতুন লাইন হয়; পাঠাতে তীর চাপুন। বলতে চাইলে কিবোর্ডের মাইক। “খাতায় তুলুন” না চাপা পর্যন্ত কিছুই খাতায় ওঠে না।": "Enter makes a new line; tap the arrow to send. To speak, use the keyboard's mic. Nothing goes into the books until you tap “Put it in the khata”.",
+    "যেমন: “aj 3 bosta vushi kinlam 4,200 taka nogod”, “Mithu ke 2,000 dilam”, “ei mashe khabar e koto gelo?”। মোমো আগে একটি স্লিপ দেখাবে; আপনি “খাতায় তুলুন” চাপলে তবেই খাতায় উঠবে।": "For example: “bought 3 bags of bran for 4,200 taka cash”, “gave Mithu 2,000”, “how much went on feed this month?”. Momo shows a slip first; it goes into the books only when you tap “Put it in the khata”.",
+    "খামারের হিসাব খাতা · আপনার নামে, আপনার অনুমতিতে": "The farm's khata · in your name, with your OK",
+    "নতুন পাতা": "New page",
+    "ক্যাশ মেমো": "Cash memo",
+    "খসড়া": "Draft",
+    "ঠিক আছে, খাতায় তুলুন": "OK, put it in the khata",
+    "বাতিল": "Cancel"
 }
