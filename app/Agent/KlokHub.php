@@ -64,6 +64,25 @@ class KlokHub
         ];
     }
 
+    /**
+     * A message that answers an earlier one (swipe to reply) goes to the AI with that message quoted, so an OK or a
+     * change is about that very thing and nothing else.
+     */
+    public static function withReply(AgentMessage $message): string
+    {
+        $reply = $message->reply_to;
+
+        if ($reply === null || $reply['text'] === '') {
+            return $message->text;
+        }
+
+        $who = $reply['mine'] ? 'their own earlier message' : 'your earlier message';
+
+        return "(They are replying to {$who}: <<<{$reply['text']}>>> Their words below are about THAT message only: "
+            .'an OK means do exactly what it proposed; a change changes that very thing. Do not touch other work. '
+            ."Nothing is saved until they tap the slip, as always.)\n\n".$message->text;
+    }
+
     /** @return array<string, mixed> */
     public function body(AgentTurn $turn, string $plainToken, User $user, AgentMessage $question): array
     {
@@ -77,7 +96,7 @@ class KlokHub
             ->reverse()
             ->map(fn (AgentMessage $m) => [
                 'role' => $m->role === 'user' ? 'user' : 'assistant',
-                'text' => $m->role === 'note' ? "[app] {$m->text}" : $m->text,
+                'text' => $m->role === 'note' ? "[app] {$m->text}" : self::withReply($m),
             ])
             ->values()
             ->all();
@@ -95,7 +114,7 @@ class KlokHub
             ],
             'page' => ['path' => $question->page],
             'instructions' => Instructions::for($user, $question->page),
-            'messages' => [...$history, ['role' => 'user', 'text' => $question->text]],
+            'messages' => [...$history, ['role' => 'user', 'text' => self::withReply($question)]],
             'images' => collect($question->images ?? [])->map(fn (string $path) => [
                 'mime' => Storage::disk('local')->mimeType($path) ?: 'image/jpeg',
                 'b64' => base64_encode((string) Storage::disk('local')->get($path)),

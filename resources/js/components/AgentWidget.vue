@@ -8,6 +8,7 @@ import {
     Minus,
     RotateCcw,
     SendHorizontal,
+    Reply,
     SquarePen,
     X,
 } from '@lucide/vue';
@@ -28,7 +29,7 @@ import {
     shrink,
     startNew,
 } from '@/lib/agent';
-import type { AgentDraft, AgentLine } from '@/lib/agent';
+import type { AgentDraft, AgentLine, AgentMessage } from '@/lib/agent';
 import { ask } from '@/lib/dialog';
 import { t } from '@/lib/i18n';
 import { day, qty, taka } from '@/lib/khamar';
@@ -171,6 +172,103 @@ function onKey(event: KeyboardEvent): void {
         event.preventDefault();
         void submit();
     }
+}
+
+/*
+ * Swipe to reply (owner 10 Dec: "bam dike theke dan e swipe korle ota reply deya zabe ar amio dekhte pabo"):
+ * drag a message right past SWIPE px with a finger to answer that one; on a computer, the hover "উত্তর দিন".
+ */
+const SWIPE = 64;
+const drag = ref<{
+    id: number | null;
+    dx: number;
+    x: number;
+    y: number;
+    on: boolean;
+}>({
+    id: null,
+    dx: 0,
+    x: 0,
+    y: 0,
+    on: false,
+});
+
+function pick(m: AgentMessage): void {
+    agent.replyTo = {
+        id: m.id,
+        mine: m.role === 'user',
+        text: m.text.slice(0, 2000),
+    };
+    void nextTick(() => box.value?.focus());
+}
+
+function jumpTo(id: number): void {
+    document
+        .getElementById(`momo-msg-${id}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function swipe(m: AgentMessage): Record<string, unknown> {
+    const mine = drag.value.id === m.id;
+
+    return {
+        id: `momo-msg-${m.id}`,
+        style: {
+            touchAction: 'pan-y',
+            transform:
+                mine && drag.value.dx > 0
+                    ? `translateX(${drag.value.dx}px)`
+                    : '',
+            transition: mine && drag.value.on ? 'none' : 'transform 180ms ease',
+        },
+        onPointerdown: (e: PointerEvent) => {
+            if (e.pointerType === 'mouse') {
+                return;
+            }
+
+            drag.value = {
+                id: m.id,
+                dx: 0,
+                x: e.clientX,
+                y: e.clientY,
+                on: true,
+            };
+        },
+        onPointermove: (e: PointerEvent) => {
+            if (!drag.value.on || drag.value.id !== m.id) {
+                return;
+            }
+
+            const dx = e.clientX - drag.value.x;
+
+            // Up and down is scrolling, not a reply; a finger's first wobble is neither.
+            const dy = Math.abs(e.clientY - drag.value.y);
+
+            if (drag.value.dx === 0 && dy > 10 && dy > Math.abs(dx)) {
+                drag.value = { ...drag.value, on: false, id: null };
+
+                return;
+            }
+
+            const next = Math.max(0, Math.min(88, dx));
+
+            if (next >= SWIPE && drag.value.dx < SWIPE) {
+                navigator.vibrate?.(10);
+            }
+
+            drag.value = { ...drag.value, dx: next };
+        },
+        onPointerup: () => {
+            if (drag.value.id === m.id && drag.value.dx >= SWIPE) {
+                pick(m);
+            }
+
+            drag.value = { id: null, dx: 0, x: 0, y: 0, on: false };
+        },
+        onPointercancel: () => {
+            drag.value = { id: null, dx: 0, x: 0, y: 0, on: false };
+        },
+    };
 }
 
 async function choose(choice: string): Promise<void> {
@@ -528,8 +626,30 @@ onMounted(() => {
                     <!-- The morning look over the farm (FarmWatch): each line opens its page. -->
                     <article
                         v-else-if="m.role === 'watch'"
-                        class="watch rounded border border-border bg-card px-3 py-2.5 text-sm shadow-xs"
+                        v-bind="swipe(m)"
+                        class="watch group relative rounded border border-border bg-card px-3 py-2.5 text-sm shadow-xs"
                     >
+                        <!-- Swipe to reply: the cue that grows as the message is dragged right. -->
+                        <span
+                            v-if="drag.id === m.id && drag.dx > 8"
+                            class="pointer-events-none absolute top-1 -left-10 flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground"
+                            :style="{
+                                opacity: Math.min(1, drag.dx / SWIPE),
+                                transform: `translateX(${-drag.dx}px) scale(${drag.dx >= SWIPE ? 1.1 : 0.85})`,
+                            }"
+                            aria-hidden="true"
+                            ><Reply class="size-4"
+                        /></span>
+                        <button
+                            type="button"
+                            :class="[
+                                'reply-btn absolute -top-2 z-10 hidden items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground shadow-xs group-hover:flex hover:text-foreground focus-visible:flex',
+                                'right-0',
+                            ]"
+                            @click="pick(m)"
+                        >
+                            <Reply class="size-3" />{{ t('উত্তর দিন') }}
+                        </button>
                         <p class="mb-1.5 text-xs font-bold text-clay">
                             {{ t('আজ খেয়াল রাখুন') }}
                         </p>
@@ -563,11 +683,33 @@ onMounted(() => {
 
                     <div
                         v-else
+                        v-bind="swipe(m)"
                         :class="[
-                            'relative flex flex-col gap-1.5',
+                            'group relative flex flex-col gap-1.5',
                             m.role === 'user' ? 'items-end' : 'items-start',
                         ]"
                     >
+                        <!-- Swipe to reply: the cue that grows as the message is dragged right. -->
+                        <span
+                            v-if="drag.id === m.id && drag.dx > 8"
+                            class="pointer-events-none absolute top-1 -left-10 flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground"
+                            :style="{
+                                opacity: Math.min(1, drag.dx / SWIPE),
+                                transform: `translateX(${-drag.dx}px) scale(${drag.dx >= SWIPE ? 1.1 : 0.85})`,
+                            }"
+                            aria-hidden="true"
+                            ><Reply class="size-4"
+                        /></span>
+                        <button
+                            type="button"
+                            :class="[
+                                'reply-btn absolute -top-2 z-10 hidden items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground shadow-xs group-hover:flex hover:text-foreground focus-visible:flex',
+                                m.role === 'user' ? 'left-0' : 'right-0',
+                            ]"
+                            @click="pick(m)"
+                        >
+                            <Reply class="size-3" />{{ t('উত্তর দিন') }}
+                        </button>
                         <span
                             v-if="m.role === 'assistant'"
                             class="absolute top-1 -left-11 w-9 text-center text-[10px] leading-tight font-semibold text-clay"
@@ -593,6 +735,20 @@ onMounted(() => {
                                     class="size-full object-cover"
                             /></a>
                         </div>
+                        <!-- The message this one answers, as the person picked it. -->
+                        <blockquote
+                            v-if="m.reply_to"
+                            class="quote max-w-[85%] cursor-pointer"
+                            :class="{ 'is-momo': !m.reply_to.mine }"
+                            @click="jumpTo(m.reply_to.id)"
+                        >
+                            <span class="font-semibold">{{
+                                m.reply_to.mine ? t('আপনি') : t('মোমো')
+                            }}</span>
+                            <span class="line-clamp-2">{{
+                                m.reply_to.text
+                            }}</span>
+                        </blockquote>
                         <p
                             v-if="m.text"
                             :class="[
@@ -878,6 +1034,32 @@ onMounted(() => {
             </div>
 
             <footer class="border-t border-border bg-accent px-2.5 pt-2 pb-2.5">
+                <!-- The message being answered: who wrote it and two lines, with an X to drop it. -->
+                <div
+                    v-if="agent.replyTo"
+                    class="quote is-bar mb-2 flex items-start gap-2"
+                    :class="{ 'is-momo': !agent.replyTo.mine }"
+                >
+                    <Reply class="mt-0.5 size-4 shrink-0" />
+                    <div class="min-w-0 flex-1">
+                        <span class="font-semibold">{{
+                            agent.replyTo.mine
+                                ? t('আপনার কথার উত্তর')
+                                : t('মোমোর কথার উত্তর')
+                        }}</span>
+                        <span class="line-clamp-2">{{
+                            agent.replyTo.text
+                        }}</span>
+                    </div>
+                    <button
+                        type="button"
+                        class="flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-background/70"
+                        :aria-label="t('উত্তর বাদ দিন')"
+                        @click="agent.replyTo = null"
+                    >
+                        <X class="size-4" />
+                    </button>
+                </div>
                 <div v-if="photos.length" class="mb-2 flex gap-1.5">
                     <div
                         v-for="(p, i) in photos"
@@ -1127,6 +1309,29 @@ onMounted(() => {
 .is-saved .stamp {
     color: var(--income);
     transform: rotate(-12deg);
+}
+
+/* A quoted message: a coloured bar on the left, who wrote it, two lines. Momo's in turmeric, the person's in green. */
+.quote {
+    display: flex;
+    flex-direction: column;
+    border-left: 3px solid var(--primary);
+    border-radius: 4px;
+    background: color-mix(in oklab, var(--primary) 8%, var(--card));
+    padding: 4px 8px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--muted-foreground);
+}
+
+.quote.is-momo {
+    border-left-color: var(--turmeric);
+    background: color-mix(in oklab, var(--turmeric) 12%, var(--card));
+}
+
+.quote.is-bar {
+    flex-direction: row;
+    padding: 6px 4px 6px 10px;
 }
 
 .slip-btn {

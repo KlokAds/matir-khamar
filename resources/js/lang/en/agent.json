@@ -51,5 +51,10 @@
     "ক্যাশ মেমো": "Cash memo",
     "খসড়া": "Draft",
     "ঠিক আছে, খাতায় তুলুন": "OK, put it in the khata",
-    "বাতিল": "Cancel"
+    "বাতিল": "Cancel",
+    "উত্তর দিন": "Reply",
+    "আপনি": "You",
+    "আপনার কথার উত্তর": "Replying to you",
+    "মোমোর কথার উত্তর": "Replying to Momo",
+    "উত্তর বাদ দিন": "Drop the reply"
 }

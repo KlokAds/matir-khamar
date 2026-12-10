@@ -452,3 +452,32 @@ it('reports a problem to Klok only on the tap, and tells the person when Klok ha
     expect($note->text)->toContain('ঠিক হয়েছে')->toContain('রাখুন এখন কাজ করে');
     expect(AppNotification::query()->where('user_id', $this->manager->id)->where('tag', 'agent-problem-'.$problem->id)->exists())->toBeTrue();
 });
+
+it('sends a swiped reply with the earlier message quoted, so the AI acts on that one only', function () {
+    [$turn] = ($this->ask)($this->manager, 'aj 20 liter dudh becha holo');
+    ($this->answer)($turn, ['reply' => "২০ লিটার দুধ বিক্রি, মোট ১,২০০ টাকা। নগদে, না বাকিতে?\nCHOICES: নগদে | বাকিতে"])->assertOk();
+    $momo = AgentMessage::query()->where('role', 'assistant')->latest('id')->firstOrFail();
+
+    $state = $this->actingAs($this->manager)->postJson('/agent/messages', ['text' => 'nogode', 'reply_to' => $momo->id])
+        ->assertOk()->json();
+
+    // The chat shows the quote over the person's words, with the choices taken off.
+    expect(collect($state['messages'])->last()['reply_to'])->toBe(['id' => $momo->id, 'mine' => false, 'text' => '২০ লিটার দুধ বিক্রি, মোট ১,২০০ টাকা। নগদে, না বাকিতে?']);
+
+    $last = collect(end($this->sent)['messages'])->last();
+    expect($last['role'])->toBe('user')
+        ->and($last['text'])->toStartWith('(They are replying to your earlier message: <<<২০ লিটার দুধ বিক্রি')
+        ->and($last['text'])->toContain('about THAT message only')
+        ->and($last['text'])->toEndWith("\n\nnogode");
+});
+
+it('takes a reply only to a message in the person\'s own chat', function () {
+    $other = User::factory()->create(['role' => Role::Manager]);
+    [$turn] = ($this->ask)($other, 'amar kotha');
+    ($this->answer)($turn, ['reply' => 'onno kaj'])->assertOk();
+    $theirs = AgentMessage::query()->where('user_id', $other->id)->where('role', 'assistant')->firstOrFail();
+
+    $this->actingAs($this->manager)->postJson('/agent/messages', ['text' => 'ok', 'reply_to' => $theirs->id])
+        ->assertUnprocessable()->assertJsonValidationErrors('reply_to');
+    expect(AgentMessage::query()->where('user_id', $this->manager->id)->exists())->toBeFalse();
+});
