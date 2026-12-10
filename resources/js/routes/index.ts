@@ -137,6 +137,57 @@ logoutForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => 
 logout.form = logoutForm
 
 /**
+* @see vendor/laravel/mcp/src/Server/Registrar.php:52
+* @route '/mcp'
+*/
+export const mcp = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: mcp.url(options),
+    method: 'post',
+})
+
+mcp.definition = {
+    methods: ["post"],
+    url: '/mcp',
+} satisfies RouteDefinition<["post"]>
+
+/**
+* @see vendor/laravel/mcp/src/Server/Registrar.php:52
+* @route '/mcp'
+*/
+mcp.url = (options?: RouteQueryOptions) => {
+    return mcp.definition.url + queryParams(options)
+}
+
+/**
+* @see vendor/laravel/mcp/src/Server/Registrar.php:52
+* @route '/mcp'
+*/
+mcp.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: mcp.url(options),
+    method: 'post',
+})
+
+/**
+* @see vendor/laravel/mcp/src/Server/Registrar.php:52
+* @route '/mcp'
+*/
+const mcpForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+    action: mcp.url(options),
+    method: 'post',
+})
+
+/**
+* @see vendor/laravel/mcp/src/Server/Registrar.php:52
+* @route '/mcp'
+*/
+mcpForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+    action: mcp.url(options),
+    method: 'post',
+})
+
+mcp.form = mcpForm
+
+/**
 * @see \Illuminate\Routing\RedirectController::__invoke
 * @see vendor/laravel/framework/src/Illuminate/Routing/RedirectController.php:19
 * @route '/'

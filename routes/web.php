@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AllocationController;
 use App\Http\Controllers\AnimalController;
 use App\Http\Controllers\CashController;
@@ -43,8 +44,22 @@ Route::post('locale', LocaleController::class)->middleware('throttle:30,1')->nam
 Route::post('reminders/{reminder}/act/{action}', [ReminderController::class, 'act'])
     ->middleware(['signed', 'throttle:30,1'])->name('reminders.act');
 
+// Klok's hub answers an assistant question (server to server, signed with this app's key).
+Route::post('agent/callback', [AgentController::class, 'callback'])->middleware('throttle:120,1')->name('agent.callback');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    // The assistant chat (AI button). The controller lets in whoever keeps or reads the books.
+    Route::prefix('agent')->name('agent.')->group(function () {
+        Route::get('chat', [AgentController::class, 'show'])->middleware('throttle:120,1')->name('show');
+        Route::post('messages', [AgentController::class, 'send'])->middleware('throttle:20,1')->name('send');
+        Route::post('new', [AgentController::class, 'fresh'])->name('new');
+        Route::post('drafts/{draft}/confirm', [AgentController::class, 'confirm'])->middleware('throttle:30,1')->name('confirm');
+        Route::post('drafts/{draft}/discard', [AgentController::class, 'discard'])->name('discard');
+        Route::post('drafts/{draft}/undo', [AgentController::class, 'undo'])->middleware('throttle:30,1')->name('undo');
+        Route::get('images/{message}/{index}', [AgentController::class, 'image'])->whereNumber('index')->name('image');
+    });
     Route::inertia('guide', 'guide/Index')->name('guide');
     // An investor sees only the projects they put money into, nothing else.
     Route::get('investor', [InvestorController::class, 'index'])->middleware('can:investor-view')->name('investor.index');

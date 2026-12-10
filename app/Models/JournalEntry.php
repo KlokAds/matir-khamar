@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Agent\EntrySource;
 use App\Models\Concerns\Auditable;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -25,6 +26,8 @@ use LogicException;
  * @property int|null $reversal_of_id
  * @property int|null $reversed_by_id
  * @property int $created_by
+ * @property string|null $via null typed in the app, klok over /mcp, agent the in-app assistant (after the user's tap)
+ * @property string|null $agent_draft_id
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Collection<int, JournalLine> $lines
@@ -74,6 +77,12 @@ class JournalEntry extends Model
 
     protected static function booted(): void
     {
+        // Where the voucher came from, set by whoever books it (App\Agent\EntrySource).
+        static::creating(function (self $entry) {
+            $entry->via ??= EntrySource::via();
+            $entry->agent_draft_id ??= EntrySource::draftId();
+        });
+
         static::updating(function (self $entry) {
             if (array_diff(array_keys($entry->getDirty()), ['reversed_by_id', 'updated_at']) !== []) {
                 throw new LogicException('Posted journal entries cannot be edited. Post a reversal instead.');

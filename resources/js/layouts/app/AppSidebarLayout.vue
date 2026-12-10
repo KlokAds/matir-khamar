@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+import AgentWidget from '@/components/AgentWidget.vue';
 import AppContent from '@/components/AppContent.vue';
 import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
@@ -8,6 +10,7 @@ import AppDialogHost from '@/components/AppDialogHost.vue';
 import MobileMenu from '@/components/MobileMenu.vue';
 import MobileTabBar from '@/components/MobileTabBar.vue';
 import { Toaster } from '@/components/ui/sonner';
+import { useCan } from '@/lib/khamar';
 import type { BreadcrumbItem } from '@/types';
 
 type Props = {
@@ -17,6 +20,15 @@ type Props = {
 withDefaults(defineProps<Props>(), {
     breadcrumbs: () => [],
 });
+
+// The assistant is for whoever keeps or reads the books (not an investor-only login).
+const can = useCan();
+const showAgent = computed(
+    () =>
+        !!can.value['view-reports'] ||
+        !!can.value['post-daily'] ||
+        !!can.value['post-entries'],
+);
 </script>
 
 <template>
@@ -41,5 +53,6 @@ withDefaults(defineProps<Props>(), {
         />
         <AppDialogHost />
         <AlarmHost />
+        <AgentWidget v-if="showAgent" />
     </AppShell>
 </template>

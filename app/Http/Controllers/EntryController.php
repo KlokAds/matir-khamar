@@ -11,6 +11,7 @@ use App\Services\AccountCodes;
 use App\Services\Ledger;
 use App\Services\PartyAccounts;
 use App\Services\PrepaidService;
+use App\Services\SplitEntry;
 use App\Services\Udyog;
 use App\Support\Lookups;
 use App\Support\Money;
@@ -83,6 +84,7 @@ class EntryController extends Controller
                 'description' => $entry->description,
                 'amount' => (int) $entry->lines->sum('debit'),
                 'creator' => $entry->creator->name,
+                'via' => $entry->via,
                 'attachments' => $entry->attachments_count,
                 'reversed' => $entry->reversed_by_id !== null,
             ]);
@@ -110,6 +112,8 @@ class EntryController extends Controller
                 'reference' => $entry->reference,
                 'party' => $entry->party?->name,
                 'creator' => $entry->creator->name,
+                // Made by the in-app assistant (after this person's tap) or by Klok over /mcp.
+                'via' => $entry->via,
                 'created_at' => $entry->created_at?->toDateTimeString(),
                 'reversal_of' => $entry->reversalOf?->only(['id', 'number']),
                 'reversed_by' => $entry->reversedBy?->only(['id', 'number']),
@@ -156,15 +160,12 @@ class EntryController extends Controller
         ]);
     }
 
-    public function store(Request $request, Ledger $ledger, PartyAccounts $partyAccounts, PrepaidService $prepaid): RedirectResponse
+    public function store(Request $request, Ledger $ledger, PartyAccounts $partyAccounts, PrepaidService $prepaid, SplitEntry $split): RedirectResponse
     {
         $form = $request->validate(['form' => ['required', Rule::in(array_keys(self::FORMS))]])['form'];
 
         $common = $request->validate([
-            'date' => ['required', 'date', 'before_or_equal:today'],
-            'description' => ['nullable', 'string', 'max:255'],
-            'reference' => ['nullable', 'string', 'max:60'],
-            'party_id' => ['nullable', 'exists:parties,id'],
+            ...SplitEntry::commonRules(),
             'attachments' => ['nullable', 'array', 'max:5'],
             'attachments.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:'.config('khamar.max_voucher_kb')],
         ]);
@@ -179,8 +180,8 @@ class EntryController extends Controller
         $money = ['required', Rule::exists('accounts', 'id')->whereIn('subtype', Account::MONEY_SUBTYPES)];
 
         $entry = match ($form) {
-            'expense' => $this->postSplit($request, $ledger, 'expense', $date, $describe('খরচ'), $options),
-            'income' => $this->postSplit($request, $ledger, 'income', $date, $describe('আয়'), $options),
+            'expense' => $this->postSplit($request, $split, 'expense', $date, $describe('খরচ'), $options),
+            'income' => $this->postSplit($request, $split, 'income', $date, $describe('আয়'), $options),
 
             'supplier_payment', 'customer_receipt' => (function () use ($request, $ledger, $form, $date, $describe, $options, $money) {
                 $data = $request->validate(['money_account_id' => $money, 'amount' => Money::rule(), 'party_id' => ['required', 'exists:parties,id']]);
@@ -304,48 +305,11 @@ class EntryController extends Controller
      *
      * @param  array<string, mixed>  $options
      */
-    private function postSplit(Request $request, Ledger $ledger, string $type, string $date, string $description, array $options): JournalEntry
+    private function postSplit(Request $request, SplitEntry $split, string $type, string $date, string $description, array $options): JournalEntry
     {
-        $accountType = $type === 'expense' ? 'expense' : 'income';
-        $data = $request->validate([
-            'settle' => ['required', Rule::in(['money', 'credit'])],
-            'money_account_id' => ['required_if:settle,money', 'nullable', Rule::exists('accounts', 'id')->whereIn('subtype', Account::MONEY_SUBTYPES)],
-            'party_id' => ['required_if:settle,credit', 'nullable', 'exists:parties,id'],
-            'lines' => ['required', 'array', 'min:1', 'max:30'],
-            'lines.*.account_id' => ['required', Rule::exists('accounts', 'id')->where('type', $accountType)],
-            'lines.*.cost_center_id' => ['required', 'exists:cost_centers,id'],
-            'lines.*.amount' => Money::rule(),
-            'lines.*.budget_head_id' => ['nullable', 'exists:budget_heads,id'],
-            'lines.*.animal_id' => ['nullable', 'exists:animals,id'],
-            'lines.*.memo' => ['nullable', 'string', 'max:255'],
-        ], [
-            'money_account_id.required_if' => __('কোন হিসাব থেকে টাকা গেল/এল তা বাছুন।'),
-            'party_id.required_if' => __('বাকির জন্য কার সাথে লেনদেন তা বাছুন।'),
-        ]);
+        $data = $request->validate(SplitEntry::rules($type), SplitEntry::messages());
 
-        $total = 0;
-        $lines = [];
-
-        foreach ($data['lines'] as $line) {
-            $amount = Money::toPoisha($line['amount']);
-            $total += $amount;
-            $lines[] = [
-                'account_id' => (int) $line['account_id'],
-                'cost_center_id' => (int) $line['cost_center_id'],
-                'budget_head_id' => $type === 'expense' ? ($line['budget_head_id'] ?? null) : null,
-                'animal_id' => $line['animal_id'] ?? null,
-                'memo' => $line['memo'] ?? null,
-                $type === 'expense' ? 'debit' : 'credit' => $amount,
-            ];
-        }
-
-        $counterAccount = $data['settle'] === 'money'
-            ? (int) $data['money_account_id']
-            : Account::byCode($type === 'expense' ? AccountCodes::PAYABLE : AccountCodes::RECEIVABLE)->id;
-
-        $lines[] = ['account_id' => $counterAccount, $type === 'expense' ? 'credit' : 'debit' => $total];
-
-        return $ledger->post($type, $date, $description, $lines, $options);
+        return $split->post($type, $date, $description, $data, $options);
     }
 
     public function reverse(Request $request, JournalEntry $entry, Ledger $ledger): RedirectResponse

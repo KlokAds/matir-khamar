@@ -1,5 +1,6 @@
 import LocaleController from './LocaleController'
 import ReminderController from './ReminderController'
+import AgentController from './AgentController'
 import DashboardController from './DashboardController'
 import InvestorController from './InvestorController'
 import SearchController from './SearchController'
@@ -35,6 +36,7 @@ import Settings from './Settings'
 const Controllers = {
     LocaleController: Object.assign(LocaleController, LocaleController),
     ReminderController: Object.assign(ReminderController, ReminderController),
+    AgentController: Object.assign(AgentController, AgentController),
     DashboardController: Object.assign(DashboardController, DashboardController),
     InvestorController: Object.assign(InvestorController, InvestorController),
     SearchController: Object.assign(SearchController, SearchController),

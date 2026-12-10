@@ -1,5 +1,6 @@
 <?php
 
+use App\Agent\FarmWatch;
 use App\Models\Setting;
 use App\Services\Notifier;
 use App\Services\PrepaidService;
@@ -57,6 +58,12 @@ $oncePerDay = function (string $key): bool {
 
     return true;
 };
+// The assistant's morning look over the farm, into each person's chat (App\Agent\FarmWatch), from 08:00.
+Artisan::command('khamar:agent-watch', function (FarmWatch $watch) {
+    $this->info('assistant watch lists: '.$watch->sendMorning());
+})->purpose("Put today's farm watch list into each person's assistant chat");
+Schedule::command('khamar:agent-watch')->everyMinute()
+    ->when(fn (): bool => now()->hour >= 8 && now()->hour < 12 && $oncePerDay('agent-watch'));
 Schedule::command('khamar:notify --morning')->everyMinute()
     ->when(fn (): bool => now()->hour >= 7 && now()->hour < 11 && $oncePerDay('morning'));
 // Evening: at 8 pm if today's milk or feed is not written, and once more at 9:30 if still not.

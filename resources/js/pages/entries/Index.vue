@@ -26,6 +26,7 @@ const props = defineProps<{
             description: string;
             amount: number;
             creator: string | null;
+            via: string | null;
             attachments: number;
             reversed: boolean;
         }[];
@@ -190,6 +191,15 @@ function apply() {
                         </td>
                         <td class="px-3 py-2.5 text-muted-foreground">
                             {{ entry.creator }}
+                            <span
+                                v-if="entry.via"
+                                class="ml-1 rounded bg-turmeric/30 px-1 text-[11px] font-semibold text-foreground"
+                                >{{
+                                    entry.via === 'agent'
+                                        ? t('সহকারী দিয়ে')
+                                        : t('Klok দিয়ে')
+                                }}</span
+                            >
                         </td>
                     </tr>
                     <tr v-if="!entries.data.length">
