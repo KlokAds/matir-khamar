@@ -110,3 +110,32 @@ it('lets the AI find the ids a form needs, and the watch list, as the person', f
 
     expect(AgentTurn::query()->count())->toBe(1);
 });
+
+it('sends each new thing to the phone once a day through the day, opening Momo with the question asked', function () {
+    ($this->expense)(1250);
+    ($this->expense)(1250);
+
+    expect(app(FarmWatch::class)->sendNew())->toBeGreaterThan(0);
+    $note = AppNotification::query()->where('user_id', $this->owner->id)->where('title', 'like', 'মোমো · %')->firstOrFail();
+    expect($note->url)->toMatch('#^/dashboard\?agent=1&watch=[a-f0-9]{12}$#');
+
+    // The tap asks Momo about that very thing.
+    Http::fake(['hub.test/*' => Http::response([], 202)]);
+    $this->actingAs($this->owner)->postJson('/agent/messages', ['text' => '', 'watch' => substr($note->url, -12)])->assertOk();
+    expect(AgentMessage::query()->where('user_id', $this->owner->id)->where('role', 'user')->latest('id')->value('text'))
+        ->toContain('দুবার')->toContain('এখন কী করব');
+
+    $count = AppNotification::query()->count();
+    expect(app(FarmWatch::class)->sendNew())->toBe(0)
+        ->and(AppNotification::query()->count())->toBe($count);
+});
+
+it('does not send again through the day what the morning list already told', function () {
+    ($this->expense)(1250);
+    ($this->expense)(1250);
+    app(FarmWatch::class)->sendMorning();
+
+    expect(AppNotification::query()->where('user_id', $this->owner->id)->where('title', 'like', 'মোমো · %')->exists())->toBeFalse();
+    app(FarmWatch::class)->sendNew();
+    expect(AppNotification::query()->where('user_id', $this->owner->id)->where('title', 'like', 'মোমো · %')->exists())->toBeFalse();
+});

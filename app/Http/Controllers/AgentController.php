@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Agent\EntrySource;
+use App\Agent\FarmWatch;
 use App\Agent\KlokHub;
 use App\Mcp\Servers\KlokServer;
 use App\Mcp\Tools\KlokTool;
@@ -65,8 +66,14 @@ class AgentController extends Controller
             'images' => ['nullable', 'array', 'max:4'],
             'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
             'page' => ['nullable', 'string', 'max:255'],
+            'watch' => ['nullable', 'string', 'size:12'],
         ]);
         $text = trim((string) ($data['text'] ?? ''));
+
+        // A tapped work notification: the question about that thing, in the person's words.
+        if ($text === '' && isset($data['watch'])) {
+            $text = app(FarmWatch::class)->question($user, $data['watch']);
+        }
 
         if ($text === '' && empty($data['images'])) {
             throw ValidationException::withMessages(['text' => __('কিছু লিখুন বা ছবি দিন।')]);
