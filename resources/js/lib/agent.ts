@@ -164,7 +164,7 @@ async function call(
                 'X-Requested-With': 'XMLHttpRequest',
                 ...(method === 'POST' ? { 'X-XSRF-TOKEN': xsrf() } : {}),
             },
-            body,
+            ...(method === 'POST' ? { body } : {}),
         });
     } catch {
         if (method === 'POST') {
