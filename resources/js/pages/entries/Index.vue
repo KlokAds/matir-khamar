@@ -196,7 +196,7 @@ function apply() {
                                 class="ml-1 rounded bg-turmeric/30 px-1 text-[11px] font-semibold text-foreground"
                                 >{{
                                     entry.via === 'agent'
-                                        ? t('সহকারী দিয়ে')
+                                        ? t('মোমো দিয়ে')
                                         : t('Klok দিয়ে')
                                 }}</span
                             >

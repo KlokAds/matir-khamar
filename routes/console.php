@@ -64,6 +64,12 @@ Artisan::command('khamar:agent-watch', function (FarmWatch $watch) {
 })->purpose("Put today's farm watch list into each person's assistant chat");
 Schedule::command('khamar:agent-watch')->everyMinute()
     ->when(fn (): bool => now()->hour >= 8 && now()->hour < 12 && $oncePerDay('agent-watch'));
+// Through the day, what newly needs each person goes to their phone on its own (once a day each, at most 3 a run).
+Artisan::command('khamar:agent-watch-new', function (FarmWatch $watch) {
+    $this->info('assistant work notifications: '.$watch->sendNew());
+})->purpose('Send each person the farm things that newly need them, once a day each');
+Schedule::command('khamar:agent-watch-new')->everyMinute()
+    ->when(fn (): bool => now()->hour >= 9 && now()->hour < 21 && $oncePer('agent-watch-new', 3600)());
 Schedule::command('khamar:notify --morning')->everyMinute()
     ->when(fn (): bool => now()->hour >= 7 && now()->hour < 11 && $oncePerDay('morning'));
 // Evening: at 8 pm if today's milk or feed is not written, and once more at 9:30 if still not.

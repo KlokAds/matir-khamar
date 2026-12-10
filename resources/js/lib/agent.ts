@@ -150,8 +150,8 @@ function apply(data: {
         // On top of the page, as the owner asked (10 Dec): the answer came, tap to read it.
         toast(
             last.role === 'watch'
-                ? t('সহকারী: আজ খেয়াল রাখুন')
-                : t('সহকারী উত্তর দিয়েছে'),
+                ? t('মোমো: আজ খেয়াল রাখুন')
+                : t('মোমো উত্তর দিয়েছে'),
             {
                 description: last.text.split('\n')[0].slice(0, 120),
                 duration: 8000,
@@ -246,13 +246,21 @@ export function setOpen(open: boolean): void {
 }
 
 /** Sends the text and photos with the page the person is on. True when the server took it. */
-export async function send(text: string, photos: File[]): Promise<boolean> {
+export async function send(
+    text: string,
+    photos: File[],
+    watch?: string,
+): Promise<boolean> {
     if (agent.sending || agent.waiting) {
         return false;
     }
 
     const form = new FormData();
     form.append('text', text);
+
+    if (watch) {
+        form.append('watch', watch);
+    }
     form.append('page', `${location.pathname}${location.search}`.slice(0, 255));
     photos.forEach((photo) => form.append('images[]', photo));
 

@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Agent\EntrySource;
+use App\Agent\FarmWatch;
 use App\Agent\KlokHub;
 use App\Mcp\Servers\KlokServer;
 use App\Mcp\Tools\KlokTool;
 use App\Mcp\Tools\KlokToolError;
 use App\Models\AgentDraft;
 use App\Models\AgentMessage;
+use App\Models\AgentProblem;
 use App\Models\AgentTurn;
 use App\Models\Attachment;
 use App\Models\JournalEntry;
@@ -64,8 +66,14 @@ class AgentController extends Controller
             'images' => ['nullable', 'array', 'max:4'],
             'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
             'page' => ['nullable', 'string', 'max:255'],
+            'watch' => ['nullable', 'string', 'size:12'],
         ]);
         $text = trim((string) ($data['text'] ?? ''));
+
+        // A tapped work notification: the question about that thing, in the person's words.
+        if ($text === '' && isset($data['watch'])) {
+            $text = app(FarmWatch::class)->question($user, $data['watch']);
+        }
 
         if ($text === '' && empty($data['images'])) {
             throw ValidationException::withMessages(['text' => __('কিছু লিখুন বা ছবি দিন।')]);
@@ -135,6 +143,50 @@ class AgentController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** Klok's answer on a reported problem (signed with this app's key): the person hears it in the chat and the bell. */
+    public function problem(Request $request, KlokHub $hub): JsonResponse
+    {
+        if (! $hub->signedBy($request->getContent(), $request->header('X-Klok-Signature'))) {
+            return response()->json(['error' => 'bad signature'], 401);
+        }
+
+        $data = $request->validate([
+            'ref' => ['required', 'string', 'max:40'],
+            'status' => ['required', 'in:fixed,wont_fix,needs_owner'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $problem = AgentProblem::query()->with('user')->whereKey((string) $data['ref'])->first();
+
+        if ($problem === null) {
+            return response()->json(['error' => 'unknown report'], 404);
+        }
+
+        if ($problem->status === $data['status'] && $problem->note === ($data['note'] ?? null)) {
+            return response()->json(['ok' => true]);    // told already
+        }
+
+        $problem->forceFill(['status' => $data['status'], 'note' => $data['note'] ?? null])->save();
+        $user = $problem->user;
+        $locale = app()->getLocale();
+        app()->setLocale($user->locale === 'en' ? 'en' : 'bn');
+
+        try {
+            $title = match ($data['status']) {
+                'fixed' => __('আপনার জানানো সমস্যা ঠিক হয়েছে: “:title”', ['title' => $problem->title]),
+                'wont_fix' => __('আপনার জানানো সমস্যা নিয়ে Klok-এর উত্তর: “:title”', ['title' => $problem->title]),
+                default => __('আপনার জানানো সমস্যাটি মালিক দেখবেন: “:title”', ['title' => $problem->title]),
+            };
+            $this->note($user, null, trim($title.' '.($data['note'] ?? '')));
+            app(PushSender::class)->toUsers([$user], ['title' => __('মোমো').': '.$title, 'body' => (string) ($data['note'] ?? ''), 'url' => '/dashboard?agent=1', 'tag' => 'agent-problem-'.$problem->id]);
+        } catch (Throwable $e) {
+            report($e);
+        } finally {
+            app()->setLocale($locale);
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
     /** "নতুন কথা": the next question starts without the earlier lines. */
     public function fresh(Request $request): JsonResponse
     {
@@ -160,7 +212,7 @@ class AgentController extends Controller
 
             if (! $draft->isPending()) {
                 throw ValidationException::withMessages(['draft' => $draft->status === 'pending'
-                    ? __('এই স্লিপের সময় পার হয়ে গেছে (২৪ ঘণ্টা)। সহকারীকে আবার বলুন।')
+                    ? __('এই স্লিপের সময় পার হয়ে গেছে (২৪ ঘণ্টা)। মোমোকে আবার বলুন।')
                     : __('এই স্লিপ আগেই :status।', ['status' => $this->statusLabel($draft->status)])]);
             }
 
@@ -192,7 +244,7 @@ class AgentController extends Controller
         });
 
         $number = $result['entry']['number'] ?? '';
-        $this->note($user, $draft->turn_id, __('রাখা হয়েছে :number (সহকারী দিয়ে)।', ['number' => $number]));
+        $this->note($user, $draft->turn_id, __('রাখা হয়েছে :number (মোমো দিয়ে)।', ['number' => $number]));
 
         return response()->json($this->state($user));
     }
@@ -218,7 +270,7 @@ class AgentController extends Controller
         $entry = $draft->entry;
 
         if ($draft->status !== 'saved' || $entry === null || ! $this->undoable($draft)) {
-            throw ValidationException::withMessages(['draft' => __('এই স্লিপ ফিরিয়ে নেওয়া যায় না। ঠিক করতে সহকারীকে বলুন কী বদলাতে হবে।')]);
+            throw ValidationException::withMessages(['draft' => __('এই স্লিপ ফিরিয়ে নেওয়া যায় না। ঠিক করতে মোমোকে বলুন কী বদলাতে হবে।')]);
         }
 
         if (! $this->canUndo($user, $draft)) {
@@ -229,7 +281,7 @@ class AgentController extends Controller
             $reversal = EntrySource::as('agent', $draft->id, fn () => $ledger->reverse(
                 $entry->load('lines'),
                 $entry->date->toDateString(),
-                __('সহকারী দিয়ে রাখা এন্ট্রি ফিরিয়ে নেওয়া'),
+                __('মোমো দিয়ে রাখা এন্ট্রি ফিরিয়ে নেওয়া'),
             ));
             $draft->forceFill(['status' => 'undone'])->save();
 
@@ -277,7 +329,7 @@ class AgentController extends Controller
             }
         }
 
-        throw ValidationException::withMessages(['draft' => __('এই স্লিপের কাজটি অ্যাপে আর নেই। সহকারীকে আবার বলুন।')]);
+        throw ValidationException::withMessages(['draft' => __('এই স্লিপের কাজটি অ্যাপে আর নেই। মোমোকে আবার বলুন।')]);
     }
 
     /** Slips that made one new entry can be taken back from the chat (a form without a voucher is changed in the app). */
@@ -365,8 +417,8 @@ class AgentController extends Controller
 
             app(PushSender::class)->toUsers([$user], [
                 'title' => $answer->role === 'assistant'
-                    ? ($drafts > 0 ? __('সহকারী :count টি স্লিপ বানিয়েছে: দেখে রাখুন', ['count' => $drafts]) : __('সহকারী উত্তর দিয়েছে'))
-                    : __('সহকারী উত্তর দিতে পারেনি'),
+                    ? ($drafts > 0 ? __('মোমো :count টি স্লিপ বানিয়েছে: দেখে রাখুন', ['count' => $drafts]) : __('মোমো উত্তর দিয়েছে'))
+                    : __('মোমো উত্তর দিতে পারেনি'),
                 'body' => Str::limit(preg_replace('/\s+/u', ' ', $text) ?? $text, 140),
                 'url' => '/dashboard?agent=1',
                 'tag' => 'agent-'.$answer->turn_id,

@@ -2,6 +2,8 @@
 import { Link } from '@inertiajs/vue3';
 import {
     Camera,
+    CircleCheck,
+    CircleX,
     LoaderCircle,
     Minus,
     RotateCcw,
@@ -95,7 +97,7 @@ function plainAccount(account?: string): string {
 function statusLabel(draft: AgentDraft): string {
     return (
         {
-            saved: t('রাখা হয়েছে'),
+            saved: t('হয়ে গেছে'),
             discarded: t('বাদ দেওয়া হয়েছে'),
             undone: t('ফিরিয়ে নেওয়া হয়েছে'),
             expired: t('সময় পার হয়ে গেছে'),
@@ -191,7 +193,7 @@ async function fresh(): Promise<void> {
     const yes = await ask.confirm({
         title: t('নতুন কথা শুরু করবেন?'),
         body: t(
-            'আগের কথা সহকারী আর মনে রাখবে না। রাখা এন্ট্রিগুলো খাতায় যেমন আছে তেমনই থাকবে।',
+            'আগের কথা মোমো আর মনে রাখবে না। রাখা এন্ট্রিগুলো খাতায় যেমন আছে তেমনই থাকবে।',
         ),
         confirmText: t('নতুন কথা'),
     });
@@ -235,10 +237,68 @@ function watchLines(
     });
 }
 
+/**
+ * The words with their web addresses made links (the owner, 10 Dec: "url gulo click able na"): the app's own pages
+ * open here, other sites in a new tab, shown short.
+ */
+type Piece = { label: string; href?: string; internal?: boolean };
+
+function pieces(text: string): Piece[] {
+    const out: Piece[] = [];
+    const re =
+        /(https?:\/\/[^\s<>()"']+[^\s<>()"'.,;:!?।])|((?<![\w/.])\/[a-z][\w\-/]*(?:\?[\w=&%\-]*)?)/gi;
+    let last = 0;
+
+    for (const m of text.matchAll(re)) {
+        const at = m.index ?? 0;
+        out.push({ label: text.slice(last, at) });
+
+        if (m[1]) {
+            const url = new URL(m[1]);
+            const own = url.origin === location.origin;
+            out.push(
+                own
+                    ? {
+                          label: url.pathname + url.search,
+                          href: url.pathname + url.search,
+                          internal: true,
+                      }
+                    : {
+                          label:
+                              url.host + (url.pathname.length > 1 ? '/…' : ''),
+                          href: m[1],
+                      },
+            );
+        } else {
+            out.push({ label: m[2], href: m[2], internal: true });
+        }
+
+        last = at + m[0].length;
+    }
+
+    out.push({ label: text.slice(last) });
+
+    return out.filter((p) => p.label !== '');
+}
+
 onMounted(() => {
-    // The morning notification opens the chat (/dashboard?agent=1).
-    if (new URLSearchParams(location.search).get('agent') === '1') {
+    // A notification opens the chat (/dashboard?agent=1); a work notification asks about its thing at once (&watch=).
+    const params = new URLSearchParams(location.search);
+
+    if (params.get('agent') === '1') {
         setOpen(true);
+        const watch = params.get('watch');
+        params.delete('agent');
+        params.delete('watch');
+        history.replaceState(
+            history.state,
+            '',
+            location.pathname + (params.toString() ? `?${params}` : ''),
+        );
+
+        if (watch && /^[a-f0-9]{12}$/.test(watch)) {
+            void refresh().then(() => send('', [], watch));
+        }
     }
 
     if (agent.open || !agent.loaded) {
@@ -253,12 +313,12 @@ onMounted(() => {
         v-if="!agent.open"
         type="button"
         class="agent-fab fixed right-4 z-40 flex items-center gap-2 md:right-6"
-        :aria-label="t('হিসাব সহকারী খুলুন')"
+        :aria-label="t('মোমো খুলুন')"
         @click="setOpen(true)"
     >
         <span
             class="rounded-full bg-sidebar px-2.5 py-1 text-xs font-medium text-sidebar-foreground shadow"
-            >{{ t('সহকারী') }}</span
+            >{{ t('মোমো') }}</span
         >
         <span
             class="relative flex size-13 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-95"
@@ -281,7 +341,7 @@ onMounted(() => {
         v-else
         class="agent-panel fixed z-50 flex flex-col overflow-hidden border border-border bg-card text-card-foreground shadow-2xl"
         role="dialog"
-        :aria-label="t('হিসাব সহকারী')"
+        :aria-label="t('মোমো')"
     >
         <header
             class="flex items-center gap-2 bg-sidebar px-3 py-2.5 text-sidebar-foreground"
@@ -291,9 +351,9 @@ onMounted(() => {
                 ><Sparkles class="size-4"
             /></span>
             <div class="min-w-0 flex-1 leading-tight">
-                <p class="font-display text-base">{{ t('হিসাব সহকারী') }}</p>
+                <p class="font-display text-base">{{ t('মোমো') }}</p>
                 <p class="truncate text-[11px] opacity-75">
-                    {{ t('আপনার নামে, আপনার অনুমতিতে') }}
+                    {{ t('হিসাব সহকারী · আপনার নামে, আপনার অনুমতিতে') }}
                 </p>
             </div>
             <button
@@ -322,7 +382,7 @@ onMounted(() => {
         >
             {{
                 t(
-                    'সহকারী এখনো Klok-এর সাথে যুক্ত হয়নি, তাই উত্তর আসবে না। অ্যাডমিন: সার্ভারের .env-এ KLOK_APP_URL ও KLOK_APP_KEY দিন (Klok-এ klok app key add khamar)।',
+                    'মোমো এখনো Klok-এর সাথে যুক্ত হয়নি, তাই উত্তর আসবে না। অ্যাডমিন: সার্ভারের .env-এ KLOK_APP_URL ও KLOK_APP_KEY দিন (Klok-এ klok app key add khamar)।',
                 )
             }}
         </p>
@@ -341,7 +401,7 @@ onMounted(() => {
                 <p>
                     {{
                         t(
-                            'যেমন: “aj 3 bosta vushi kinlam 4,200 taka nogod”, “Mithu ke 2,000 dilam”, “ei mashe khabar e koto gelo?”। সহকারী আগে একটি স্লিপ দেখাবে; আপনি “রাখুন” চাপলে তবেই খাতায় উঠবে।',
+                            'যেমন: “aj 3 bosta vushi kinlam 4,200 taka nogod”, “Mithu ke 2,000 dilam”, “ei mashe khabar e koto gelo?”। মোমো আগে একটি স্লিপ দেখাবে; আপনি “রাখুন” চাপলে তবেই খাতায় উঠবে।',
                         )
                     }}
                 </p>
@@ -411,7 +471,23 @@ onMounted(() => {
                                 : 'rounded-bl-md bg-muted',
                         ]"
                     >
-                        {{ m.text }}
+                        <template v-for="(part, pi) in pieces(m.text)" :key="pi"
+                            ><Link
+                                v-if="part.internal"
+                                :href="part.href"
+                                class="font-medium underline underline-offset-2"
+                                >{{ part.label }}</Link
+                            ><a
+                                v-else-if="part.href"
+                                :href="part.href"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="font-medium underline underline-offset-2"
+                                >{{ part.label }}</a
+                            ><template v-else>{{
+                                part.label
+                            }}</template></template
+                        >
                     </p>
 
                     <div
@@ -446,13 +522,38 @@ onMounted(() => {
                                 class="mb-1 flex items-baseline justify-between gap-2"
                             >
                                 <p
-                                    class="text-xs font-medium text-muted-foreground"
+                                    class="flex items-center gap-1 text-xs font-medium text-muted-foreground"
                                 >
-                                    {{
-                                        agent.drafts[id].status === 'pending'
-                                            ? t('রাখার আগে দেখুন')
-                                            : statusLabel(agent.drafts[id])
-                                    }}
+                                    <CircleCheck
+                                        v-if="
+                                            agent.drafts[id].status === 'saved'
+                                        "
+                                        class="size-4 shrink-0 text-income"
+                                    />
+                                    <CircleX
+                                        v-else-if="
+                                            agent.drafts[id].status !==
+                                            'pending'
+                                        "
+                                        class="size-4 shrink-0 text-destructive"
+                                    />
+                                    <span
+                                        :class="{
+                                            'font-semibold text-income':
+                                                agent.drafts[id].status ===
+                                                'saved',
+                                            'font-semibold text-destructive': ![
+                                                'saved',
+                                                'pending',
+                                            ].includes(agent.drafts[id].status),
+                                        }"
+                                        >{{
+                                            agent.drafts[id].status ===
+                                            'pending'
+                                                ? t('রাখার আগে দেখুন')
+                                                : statusLabel(agent.drafts[id])
+                                        }}</span
+                                    >
                                     ·
                                     {{ agent.drafts[id].title ?? t('এন্ট্রি') }}
                                     <span
@@ -467,7 +568,7 @@ onMounted(() => {
                                 <span
                                     v-if="agent.drafts[id].status !== 'pending'"
                                     class="rounded bg-turmeric/30 px-1.5 text-[10px] font-semibold"
-                                    >{{ t('সহকারী দিয়ে') }}</span
+                                    >{{ t('মোমো দিয়ে') }}</span
                                 >
                             </header>
 
@@ -625,7 +726,7 @@ onMounted(() => {
                 class="flex items-center gap-2 text-sm text-muted-foreground"
             >
                 <LoaderCircle class="size-4 animate-spin" />
-                {{ t('সহকারী দেখছে…') }}
+                {{ t('মোমো দেখছে…') }}
             </div>
         </div>
 
@@ -745,14 +846,15 @@ onMounted(() => {
 }
 
 .slip.is-saved {
-    border-left-color: var(--paddy);
+    border-left-color: var(--income);
+    background: color-mix(in oklab, var(--income) 9%, var(--background));
 }
 
 .slip.is-discarded,
 .slip.is-undone,
 .slip.is-expired {
-    border-left-color: var(--border);
-    opacity: 0.7;
+    border-left-color: var(--destructive);
+    background: color-mix(in oklab, var(--destructive) 7%, var(--background));
 }
 
 .slip-btn {

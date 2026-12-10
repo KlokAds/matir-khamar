@@ -3,6 +3,7 @@
 namespace App\Agent;
 
 use App\Models\AgentMessage;
+use App\Models\AgentProblem;
 use App\Models\AgentTurn;
 use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
@@ -34,7 +35,7 @@ class KlokHub
     {
         if (! $this->configured()) {
             return [
-                'why' => __('সহকারী এখনো Klok-এর সাথে যুক্ত হয়নি।'),
+                'why' => __('মোমো এখনো Klok-এর সাথে যুক্ত হয়নি।'),
                 'fix' => __('অ্যাডমিন: Klok-এ `klok app key add khamar` চালিয়ে পাওয়া চাবি সার্ভারের .env-এ KLOK_APP_KEY ও KLOK_APP_URL=https://hub.klokads.com হিসেবে দিন।'),
             ];
         }
@@ -106,6 +107,90 @@ class KlokHub
             ],
             'callback' => route('agent.callback'),
         ];
+    }
+
+    /**
+     * Sends a problem the person reported through Momo to Klok, who fixes it (the owner, 10 Dec 2026). With the
+     * app's own recent error lines; Klok answers on /agent/problem when it is done.
+     *
+     * @return array{problem_id?: int, duplicate?: bool, error?: array{why: string, fix: string}}
+     */
+    public function reportProblem(AgentProblem $problem, ?string $expected, ?string $screenError): array
+    {
+        if (! $this->configured()) {
+            return ['error' => ['why' => __('মোমো এখনো Klok-এর সাথে যুক্ত হয়নি।'), 'fix' => __('অ্যাডমিন: সার্ভারের .env-এ KLOK_APP_URL ও KLOK_APP_KEY দিন।')]];
+        }
+
+        $user = $problem->user;
+
+        try {
+            $response = Http::withToken((string) config('khamar.agent.key'))->acceptJson()->timeout(15)
+                ->post(rtrim((string) config('khamar.agent.url'), '/').'/api/app-agent/problems', [
+                    'scope' => 'khamar',
+                    'title' => $problem->title,
+                    'text' => $problem->text,
+                    'page' => ['path' => $problem->page],
+                    'expected' => $expected,
+                    'errors' => array_values(array_filter([$screenError, ...self::recentErrors()])),
+                    'images' => [],
+                    'app' => ['name' => config('khamar.name')],
+                    'reporter' => ['kind' => $user->is_super ? 'owner' : 'team', 'id' => (string) $user->id, 'name' => $user->name],
+                    'hook' => route('agent.problem'),
+                    'ref' => $problem->id,
+                ]);
+        } catch (ConnectionException) {
+            return ['error' => ['why' => __('Klok-এর সার্ভারে পৌঁছানো গেল না।'), 'fix' => __('একটু পরে মোমোকে আবার বলুন।')]];
+        }
+
+        if (! $response->successful()) {
+            return ['error' => ['why' => (string) ($response->json('error.why') ?? __('Klok রিপোর্টটি নিল না (:status)।', ['status' => $response->status()])),
+                'fix' => (string) ($response->json('error.fix') ?? __('একটু পরে মোমোকে আবার বলুন।'))]];
+        }
+
+        $id = $response->json('problem_id');
+
+        if (! is_numeric($id)) {
+            return ['error' => ['why' => __('Klok রিপোর্টটি নিল না (:status)।', ['status' => $response->status()]), 'fix' => __('একটু পরে মোমোকে আবার বলুন।')]];
+        }
+
+        return ['problem_id' => (int) $id, 'duplicate' => $response->json('duplicate_of') !== null];
+    }
+
+    /**
+     * The app's own error lines of the last half hour (first line of each, at most 10), so Klok sees what broke.
+     *
+     * @return list<string>
+     */
+    public static function recentErrors(): array
+    {
+        $file = storage_path('logs/laravel.log');
+
+        if (! is_file($file)) {
+            return [];
+        }
+
+        $size = (int) filesize($file);
+        $handle = fopen($file, 'r');
+
+        if ($handle === false) {
+            return [];
+        }
+
+        fseek($handle, max(0, $size - 200_000));
+        $tail = (string) stream_get_contents($handle);
+        fclose($handle);
+
+        $since = now()->subMinutes(30)->format('Y-m-d H:i:s');
+        preg_match_all('/^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] \w+\.(ERROR|CRITICAL|ALERT|EMERGENCY): (.{0,300})/m', $tail, $m, PREG_SET_ORDER);
+        $lines = [];
+
+        foreach ($m as $hit) {
+            if ($hit[1] >= $since) {
+                $lines[] = "[{$hit[1]}] {$hit[3]}";
+            }
+        }
+
+        return array_slice(array_values(array_unique($lines)), -10);
     }
 
     /** Whether a callback body was signed with this app's key. */

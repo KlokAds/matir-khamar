@@ -46,6 +46,8 @@ Route::post('reminders/{reminder}/act/{action}', [ReminderController::class, 'ac
 
 // Klok's hub answers an assistant question (server to server, signed with this app's key).
 Route::post('agent/callback', [AgentController::class, 'callback'])->middleware('throttle:120,1')->name('agent.callback');
+// Klok's answer on a problem reported through Momo (signed the same way).
+Route::post('agent/problem', [AgentController::class, 'problem'])->middleware('throttle:60,1')->name('agent.problem');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');

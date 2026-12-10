@@ -8,6 +8,7 @@ use App\Models\AgentMessage;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\MilkRecord;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\DebtBook;
 use App\Services\DuesBook;
@@ -118,11 +119,12 @@ class FarmWatch
                 ]);
 
                 app(PushSender::class)->toUsers([$user], [
-                    'title' => Tr::get('সহকারী: আজ :count টি জিনিস খেয়াল রাখুন', ['count' => count($items)]),
+                    'title' => Tr::get('মোমো: আজ :count টি জিনিস খেয়াল রাখুন', ['count' => count($items)]),
                     'body' => collect($items)->take(4)->pluck('title')->implode("\n"),
                     'url' => '/dashboard?agent=1',
                     'tag' => 'agent-watch-'.now()->toDateString(),
                 ]);
+                $this->markTold($user, $items);
                 $sent++;
             } finally {
                 app()->setLocale($locale);
@@ -130,6 +132,88 @@ class FarmWatch
         }
 
         return $sent;
+    }
+
+    /**
+     * Through the day (09:00-21:00, once an hour), each thing that newly needs this person goes to their phone on its
+     * own, once a day, at most three a run (the owner, 10 Dec 2026: "AI nijei notification pathabe kajer", "matir
+     * khamarer o same"). A tap opens Momo and asks about that thing at once (AgentController::send, watch).
+     */
+    public function sendNew(): int
+    {
+        $sent = 0;
+
+        foreach (User::query()->where('is_active', true)->get() as $user) {
+            if (! AgentController::allowed($user)) {
+                continue;
+            }
+
+            $locale = app()->getLocale();
+            app()->setLocale($user->locale === 'en' ? 'en' : 'bn');
+
+            try {
+                $told = $this->told($user);
+                $new = array_values(array_filter($this->for($user), fn (array $i) => ! in_array($this->key($i), $told, true)));
+
+                foreach (array_slice($new, 0, 3) as $item) {
+                    app(PushSender::class)->toUsers([$user], [
+                        'title' => Tr::get('মোমো').' · '.$item['title'],
+                        'body' => $item['detail'],
+                        // a short code, not the words: a link keeps 250 characters and Bangla takes 9 each
+                        'url' => '/dashboard?agent=1&watch='.$this->key($item),
+                        'tag' => 'agent-watch-'.$this->key($item),
+                    ]);
+                    $sent++;
+                }
+
+                $this->markTold($user, array_slice($new, 0, 3));
+            } finally {
+                app()->setLocale($locale);
+            }
+        }
+
+        return $sent;
+    }
+
+    /** @param array{kind: string, title: string} $item */
+    public function key(array $item): string
+    {
+        return substr(md5($item['kind'].'|'.$item['title']), 0, 12);
+    }
+
+    /**
+     * What this person has been told today (kept in the database: an app update clears the cache).
+     *
+     * @return list<string>
+     */
+    private function told(User $user): array
+    {
+        $saved = json_decode((string) Setting::get("agent.watch.told.{$user->id}"), true);
+
+        return is_array($saved) && ($saved['date'] ?? null) === now()->toDateString() ? array_values((array) ($saved['keys'] ?? [])) : [];
+    }
+
+    /** @param list<array{kind: string, title: string, detail: string, href: string, urgent: bool}> $items */
+    private function markTold(User $user, array $items): void
+    {
+        if ($items === []) {
+            return;
+        }
+
+        $keys = array_values(array_unique([...$this->told($user), ...array_map(fn (array $i) => $this->key($i), $items)]));
+        Setting::put("agent.watch.told.{$user->id}", (string) json_encode(['date' => now()->toDateString(), 'keys' => $keys]));
+    }
+
+    /**
+     * The question a work notification asks Momo when tapped.
+     */
+    public function question(User $user, string $key): string
+    {
+        $item = collect($this->for($user))->first(fn (array $i) => $this->key($i) === $key);
+
+        return $item === null
+            ? Tr::get('আজ খামারে কী কী খেয়াল রাখতে হবে?')
+            : Tr::get(':title — :detail। এখন কী করব?', ['title' => $item['title'], 'detail' => $item['detail']]);
     }
 
     /** @return array{kind: string, title: string, detail: string, href: string, urgent: bool} */
@@ -217,7 +301,7 @@ class FarmWatch
             ->filter(fn ($group) => $group->count() > 1)
             ->map(fn ($group) => $this->item('twice',
                 Tr::get(':numbers একই দিনে একই টাকা: দুবার উঠেছে?', ['numbers' => $group->pluck('number')->implode(', ')]),
-                Tr::get(':desc · ভুল হলে একটি বাতিল করুন (সহকারীকে বলুন)', ['desc' => (string) $group->first()->description]),
+                Tr::get(':desc · ভুল হলে একটি বাতিল করুন (মোমোকে বলুন)', ['desc' => (string) $group->first()->description]),
                 '/entries/'.$group->last()->id, true))
             ->all());
     }
