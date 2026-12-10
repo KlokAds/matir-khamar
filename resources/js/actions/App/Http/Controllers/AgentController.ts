@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\AgentController::callback
-* @see app/Http/Controllers/AgentController.php:119
+* @see app/Http/Controllers/AgentController.php:112
 * @route '/agent/callback'
 */
 export const callback = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -16,7 +16,7 @@ callback.definition = {
 
 /**
 * @see \App\Http\Controllers\AgentController::callback
-* @see app/Http/Controllers/AgentController.php:119
+* @see app/Http/Controllers/AgentController.php:112
 * @route '/agent/callback'
 */
 callback.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ callback.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\AgentController::callback
-* @see app/Http/Controllers/AgentController.php:119
+* @see app/Http/Controllers/AgentController.php:112
 * @route '/agent/callback'
 */
 callback.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -35,7 +35,7 @@ callback.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
 /**
 * @see \App\Http\Controllers\AgentController::callback
-* @see app/Http/Controllers/AgentController.php:119
+* @see app/Http/Controllers/AgentController.php:112
 * @route '/agent/callback'
 */
 const callbackForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -45,7 +45,7 @@ const callbackForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> 
 
 /**
 * @see \App\Http\Controllers\AgentController::callback
-* @see app/Http/Controllers/AgentController.php:119
+* @see app/Http/Controllers/AgentController.php:112
 * @route '/agent/callback'
 */
 callbackForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -57,7 +57,7 @@ callback.form = callbackForm
 
 /**
 * @see \App\Http\Controllers\AgentController::problem
-* @see app/Http/Controllers/AgentController.php:147
+* @see app/Http/Controllers/AgentController.php:140
 * @route '/agent/problem'
 */
 export const problem = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -72,7 +72,7 @@ problem.definition = {
 
 /**
 * @see \App\Http\Controllers\AgentController::problem
-* @see app/Http/Controllers/AgentController.php:147
+* @see app/Http/Controllers/AgentController.php:140
 * @route '/agent/problem'
 */
 problem.url = (options?: RouteQueryOptions) => {
@@ -81,7 +81,7 @@ problem.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\AgentController::problem
-* @see app/Http/Controllers/AgentController.php:147
+* @see app/Http/Controllers/AgentController.php:140
 * @route '/agent/problem'
 */
 problem.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -91,7 +91,7 @@ problem.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
 /**
 * @see \App\Http\Controllers\AgentController::problem
-* @see app/Http/Controllers/AgentController.php:147
+* @see app/Http/Controllers/AgentController.php:140
 * @route '/agent/problem'
 */
 const problemForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -101,7 +101,7 @@ const problemForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> =
 
 /**
 * @see \App\Http\Controllers\AgentController::problem
-* @see app/Http/Controllers/AgentController.php:147
+* @see app/Http/Controllers/AgentController.php:140
 * @route '/agent/problem'
 */
 problemForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -113,7 +113,7 @@ problem.form = problemForm
 
 /**
 * @see \App\Http\Controllers\AgentController::show
-* @see app/Http/Controllers/AgentController.php:48
+* @see app/Http/Controllers/AgentController.php:47
 * @route '/agent/chat'
 */
 export const show = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -128,7 +128,7 @@ show.definition = {
 
 /**
 * @see \App\Http\Controllers\AgentController::show
-* @see app/Http/Controllers/AgentController.php:48
+* @see app/Http/Controllers/AgentController.php:47
 * @route '/agent/chat'
 */
 show.url = (options?: RouteQueryOptions) => {
@@ -137,7 +137,7 @@ show.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\AgentController::show
-* @see app/Http/Controllers/AgentController.php:48
+* @see app/Http/Controllers/AgentController.php:47
 * @route '/agent/chat'
 */
 show.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -147,7 +147,7 @@ show.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 
 /**
 * @see \App\Http\Controllers\AgentController::show
-* @see app/Http/Controllers/AgentController.php:48
+* @see app/Http/Controllers/AgentController.php:47
 * @route '/agent/chat'
 */
 show.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -157,7 +157,7 @@ show.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
 /**
 * @see \App\Http\Controllers\AgentController::show
-* @see app/Http/Controllers/AgentController.php:48
+* @see app/Http/Controllers/AgentController.php:47
 * @route '/agent/chat'
 */
 const showForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -167,7 +167,7 @@ const showForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
 
 /**
 * @see \App\Http\Controllers\AgentController::show
-* @see app/Http/Controllers/AgentController.php:48
+* @see app/Http/Controllers/AgentController.php:47
 * @route '/agent/chat'
 */
 showForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -177,7 +177,7 @@ showForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
 
 /**
 * @see \App\Http\Controllers\AgentController::show
-* @see app/Http/Controllers/AgentController.php:48
+* @see app/Http/Controllers/AgentController.php:47
 * @route '/agent/chat'
 */
 showForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -194,7 +194,7 @@ show.form = showForm
 
 /**
 * @see \App\Http\Controllers\AgentController::send
-* @see app/Http/Controllers/AgentController.php:61
+* @see app/Http/Controllers/AgentController.php:60
 * @route '/agent/messages'
 */
 export const send = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -209,7 +209,7 @@ send.definition = {
 
 /**
 * @see \App\Http\Controllers\AgentController::send
-* @see app/Http/Controllers/AgentController.php:61
+* @see app/Http/Controllers/AgentController.php:60
 * @route '/agent/messages'
 */
 send.url = (options?: RouteQueryOptions) => {
@@ -218,7 +218,7 @@ send.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\AgentController::send
-* @see app/Http/Controllers/AgentController.php:61
+* @see app/Http/Controllers/AgentController.php:60
 * @route '/agent/messages'
 */
 send.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -228,7 +228,7 @@ send.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
 /**
 * @see \App\Http\Controllers\AgentController::send
-* @see app/Http/Controllers/AgentController.php:61
+* @see app/Http/Controllers/AgentController.php:60
 * @route '/agent/messages'
 */
 const sendForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -238,7 +238,7 @@ const sendForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => (
 
 /**
 * @see \App\Http\Controllers\AgentController::send
-* @see app/Http/Controllers/AgentController.php:61
+* @see app/Http/Controllers/AgentController.php:60
 * @route '/agent/messages'
 */
 sendForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -250,7 +250,7 @@ send.form = sendForm
 
 /**
 * @see \App\Http\Controllers\AgentController::fresh
-* @see app/Http/Controllers/AgentController.php:191
+* @see app/Http/Controllers/AgentController.php:184
 * @route '/agent/new'
 */
 export const fresh = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -265,7 +265,7 @@ fresh.definition = {
 
 /**
 * @see \App\Http\Controllers\AgentController::fresh
-* @see app/Http/Controllers/AgentController.php:191
+* @see app/Http/Controllers/AgentController.php:184
 * @route '/agent/new'
 */
 fresh.url = (options?: RouteQueryOptions) => {
@@ -274,7 +274,7 @@ fresh.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\AgentController::fresh
-* @see app/Http/Controllers/AgentController.php:191
+* @see app/Http/Controllers/AgentController.php:184
 * @route '/agent/new'
 */
 fresh.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -284,7 +284,7 @@ fresh.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
 /**
 * @see \App\Http\Controllers\AgentController::fresh
-* @see app/Http/Controllers/AgentController.php:191
+* @see app/Http/Controllers/AgentController.php:184
 * @route '/agent/new'
 */
 const freshForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -294,7 +294,7 @@ const freshForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => 
 
 /**
 * @see \App\Http\Controllers\AgentController::fresh
-* @see app/Http/Controllers/AgentController.php:191
+* @see app/Http/Controllers/AgentController.php:184
 * @route '/agent/new'
 */
 freshForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -306,7 +306,7 @@ fresh.form = freshForm
 
 /**
 * @see \App\Http\Controllers\AgentController::confirm
-* @see app/Http/Controllers/AgentController.php:205
+* @see app/Http/Controllers/AgentController.php:198
 * @route '/agent/drafts/{draft}/confirm'
 */
 export const confirm = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -321,7 +321,7 @@ confirm.definition = {
 
 /**
 * @see \App\Http\Controllers\AgentController::confirm
-* @see app/Http/Controllers/AgentController.php:205
+* @see app/Http/Controllers/AgentController.php:198
 * @route '/agent/drafts/{draft}/confirm'
 */
 confirm.url = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions) => {
@@ -354,7 +354,7 @@ confirm.url = (args: { draft: string | { id: string } } | [draft: string | { id:
 
 /**
 * @see \App\Http\Controllers\AgentController::confirm
-* @see app/Http/Controllers/AgentController.php:205
+* @see app/Http/Controllers/AgentController.php:198
 * @route '/agent/drafts/{draft}/confirm'
 */
 confirm.post = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -364,7 +364,7 @@ confirm.post = (args: { draft: string | { id: string } } | [draft: string | { id
 
 /**
 * @see \App\Http\Controllers\AgentController::confirm
-* @see app/Http/Controllers/AgentController.php:205
+* @see app/Http/Controllers/AgentController.php:198
 * @route '/agent/drafts/{draft}/confirm'
 */
 const confirmForm = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -374,7 +374,7 @@ const confirmForm = (args: { draft: string | { id: string } } | [draft: string |
 
 /**
 * @see \App\Http\Controllers\AgentController::confirm
-* @see app/Http/Controllers/AgentController.php:205
+* @see app/Http/Controllers/AgentController.php:198
 * @route '/agent/drafts/{draft}/confirm'
 */
 confirmForm.post = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -386,7 +386,7 @@ confirm.form = confirmForm
 
 /**
 * @see \App\Http\Controllers\AgentController::discard
-* @see app/Http/Controllers/AgentController.php:252
+* @see app/Http/Controllers/AgentController.php:245
 * @route '/agent/drafts/{draft}/discard'
 */
 export const discard = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -401,7 +401,7 @@ discard.definition = {
 
 /**
 * @see \App\Http\Controllers\AgentController::discard
-* @see app/Http/Controllers/AgentController.php:252
+* @see app/Http/Controllers/AgentController.php:245
 * @route '/agent/drafts/{draft}/discard'
 */
 discard.url = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions) => {
@@ -434,7 +434,7 @@ discard.url = (args: { draft: string | { id: string } } | [draft: string | { id:
 
 /**
 * @see \App\Http\Controllers\AgentController::discard
-* @see app/Http/Controllers/AgentController.php:252
+* @see app/Http/Controllers/AgentController.php:245
 * @route '/agent/drafts/{draft}/discard'
 */
 discard.post = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -444,7 +444,7 @@ discard.post = (args: { draft: string | { id: string } } | [draft: string | { id
 
 /**
 * @see \App\Http\Controllers\AgentController::discard
-* @see app/Http/Controllers/AgentController.php:252
+* @see app/Http/Controllers/AgentController.php:245
 * @route '/agent/drafts/{draft}/discard'
 */
 const discardForm = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -454,7 +454,7 @@ const discardForm = (args: { draft: string | { id: string } } | [draft: string |
 
 /**
 * @see \App\Http\Controllers\AgentController::discard
-* @see app/Http/Controllers/AgentController.php:252
+* @see app/Http/Controllers/AgentController.php:245
 * @route '/agent/drafts/{draft}/discard'
 */
 discardForm.post = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -466,7 +466,7 @@ discard.form = discardForm
 
 /**
 * @see \App\Http\Controllers\AgentController::undo
-* @see app/Http/Controllers/AgentController.php:265
+* @see app/Http/Controllers/AgentController.php:258
 * @route '/agent/drafts/{draft}/undo'
 */
 export const undo = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -481,7 +481,7 @@ undo.definition = {
 
 /**
 * @see \App\Http\Controllers\AgentController::undo
-* @see app/Http/Controllers/AgentController.php:265
+* @see app/Http/Controllers/AgentController.php:258
 * @route '/agent/drafts/{draft}/undo'
 */
 undo.url = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions) => {
@@ -514,7 +514,7 @@ undo.url = (args: { draft: string | { id: string } } | [draft: string | { id: st
 
 /**
 * @see \App\Http\Controllers\AgentController::undo
-* @see app/Http/Controllers/AgentController.php:265
+* @see app/Http/Controllers/AgentController.php:258
 * @route '/agent/drafts/{draft}/undo'
 */
 undo.post = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -524,7 +524,7 @@ undo.post = (args: { draft: string | { id: string } } | [draft: string | { id: s
 
 /**
 * @see \App\Http\Controllers\AgentController::undo
-* @see app/Http/Controllers/AgentController.php:265
+* @see app/Http/Controllers/AgentController.php:258
 * @route '/agent/drafts/{draft}/undo'
 */
 const undoForm = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -534,7 +534,7 @@ const undoForm = (args: { draft: string | { id: string } } | [draft: string | { 
 
 /**
 * @see \App\Http\Controllers\AgentController::undo
-* @see app/Http/Controllers/AgentController.php:265
+* @see app/Http/Controllers/AgentController.php:258
 * @route '/agent/drafts/{draft}/undo'
 */
 undoForm.post = (args: { draft: string | { id: string } } | [draft: string | { id: string } ] | string | { id: string }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -546,7 +546,7 @@ undo.form = undoForm
 
 /**
 * @see \App\Http\Controllers\AgentController::image
-* @see app/Http/Controllers/AgentController.php:297
+* @see app/Http/Controllers/AgentController.php:290
 * @route '/agent/images/{message}/{index}'
 */
 export const image = (args: { message: number | { id: number }, index: string | number } | [message: number | { id: number }, index: string | number ], options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -561,7 +561,7 @@ image.definition = {
 
 /**
 * @see \App\Http\Controllers\AgentController::image
-* @see app/Http/Controllers/AgentController.php:297
+* @see app/Http/Controllers/AgentController.php:290
 * @route '/agent/images/{message}/{index}'
 */
 image.url = (args: { message: number | { id: number }, index: string | number } | [message: number | { id: number }, index: string | number ], options?: RouteQueryOptions) => {
@@ -589,7 +589,7 @@ image.url = (args: { message: number | { id: number }, index: string | number } 
 
 /**
 * @see \App\Http\Controllers\AgentController::image
-* @see app/Http/Controllers/AgentController.php:297
+* @see app/Http/Controllers/AgentController.php:290
 * @route '/agent/images/{message}/{index}'
 */
 image.get = (args: { message: number | { id: number }, index: string | number } | [message: number | { id: number }, index: string | number ], options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -599,7 +599,7 @@ image.get = (args: { message: number | { id: number }, index: string | number } 
 
 /**
 * @see \App\Http\Controllers\AgentController::image
-* @see app/Http/Controllers/AgentController.php:297
+* @see app/Http/Controllers/AgentController.php:290
 * @route '/agent/images/{message}/{index}'
 */
 image.head = (args: { message: number | { id: number }, index: string | number } | [message: number | { id: number }, index: string | number ], options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -609,7 +609,7 @@ image.head = (args: { message: number | { id: number }, index: string | number }
 
 /**
 * @see \App\Http\Controllers\AgentController::image
-* @see app/Http/Controllers/AgentController.php:297
+* @see app/Http/Controllers/AgentController.php:290
 * @route '/agent/images/{message}/{index}'
 */
 const imageForm = (args: { message: number | { id: number }, index: string | number } | [message: number | { id: number }, index: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -619,7 +619,7 @@ const imageForm = (args: { message: number | { id: number }, index: string | num
 
 /**
 * @see \App\Http\Controllers\AgentController::image
-* @see app/Http/Controllers/AgentController.php:297
+* @see app/Http/Controllers/AgentController.php:290
 * @route '/agent/images/{message}/{index}'
 */
 imageForm.get = (args: { message: number | { id: number }, index: string | number } | [message: number | { id: number }, index: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -629,7 +629,7 @@ imageForm.get = (args: { message: number | { id: number }, index: string | numbe
 
 /**
 * @see \App\Http\Controllers\AgentController::image
-* @see app/Http/Controllers/AgentController.php:297
+* @see app/Http/Controllers/AgentController.php:290
 * @route '/agent/images/{message}/{index}'
 */
 imageForm.head = (args: { message: number | { id: number }, index: string | number } | [message: number | { id: number }, index: string | number ], options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

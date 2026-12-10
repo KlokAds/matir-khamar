@@ -115,7 +115,7 @@ class FarmWatch
                     'user_id' => $user->id,
                     'conversation' => AgentMessage::currentConversation($user),
                     'role' => 'watch',
-                    'text' => collect($items)->map(fn ($i) => "{$i['title']} — {$i['detail']} ({$i['href']})")->implode("\n"),
+                    'text' => $this->lines($items),
                 ]);
 
                 app(PushSender::class)->toUsers([$user], [
@@ -137,7 +137,8 @@ class FarmWatch
     /**
      * Through the day (09:00-21:00, once an hour), each thing that newly needs this person goes to their phone on its
      * own, once a day, at most three a run (the owner, 10 Dec 2026: "AI nijei notification pathabe kajer", "matir
-     * khamarer o same"). A tap opens Momo and asks about that thing at once (AgentController::send, watch).
+     * khamarer o same"). They go into the chat as a watch card too; a tap only opens Momo there, nothing is asked by
+     * itself (the owner, 10 Dec: "Momo ero same hote hobe", as KlokOne's Toto).
      */
     public function sendNew(): int
     {
@@ -155,18 +156,30 @@ class FarmWatch
                 $told = $this->told($user);
                 $new = array_values(array_filter($this->for($user), fn (array $i) => ! in_array($this->key($i), $told, true)));
 
-                foreach (array_slice($new, 0, 3) as $item) {
+                $new = array_slice($new, 0, 3);
+
+                if ($new === []) {
+                    continue;
+                }
+
+                AgentMessage::query()->create([
+                    'user_id' => $user->id,
+                    'conversation' => AgentMessage::currentConversation($user),
+                    'role' => 'watch',
+                    'text' => $this->lines($new),
+                ]);
+
+                foreach ($new as $item) {
                     app(PushSender::class)->toUsers([$user], [
                         'title' => Tr::get('মোমো').' · '.$item['title'],
                         'body' => $item['detail'],
-                        // a short code, not the words: a link keeps 250 characters and Bangla takes 9 each
-                        'url' => '/dashboard?agent=1&watch='.$this->key($item),
+                        'url' => '/dashboard?agent=1',
                         'tag' => 'agent-watch-'.$this->key($item),
                     ]);
                     $sent++;
                 }
 
-                $this->markTold($user, array_slice($new, 0, 3));
+                $this->markTold($user, $new);
             } finally {
                 app()->setLocale($locale);
             }
@@ -205,15 +218,13 @@ class FarmWatch
     }
 
     /**
-     * The question a work notification asks Momo when tapped.
+     * The chat card's lines: "title — detail (/page)".
+     *
+     * @param  list<array{kind: string, title: string, detail: string, href: string, urgent: bool}>  $items
      */
-    public function question(User $user, string $key): string
+    private function lines(array $items): string
     {
-        $item = collect($this->for($user))->first(fn (array $i) => $this->key($i) === $key);
-
-        return $item === null
-            ? Tr::get('আজ খামারে কী কী খেয়াল রাখতে হবে?')
-            : Tr::get(':title — :detail। এখন কী করব?', ['title' => $item['title'], 'detail' => $item['detail']]);
+        return collect($items)->map(fn (array $i) => "{$i['title']} — {$i['detail']} ({$i['href']})")->implode("\n");
     }
 
     /** @return array{kind: string, title: string, detail: string, href: string, urgent: bool} */
