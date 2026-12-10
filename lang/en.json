@@ -506,5 +506,12 @@
     "একটু পরে আবার পাঠান। বারবার হলে Klok চালু আছে কি না দেখুন (hub.klokads.com)।": "Send again in a little while. If it keeps happening, check that Klok is running (hub.klokads.com).",
     "Klok প্রশ্নটি নিল না (:status)।": "Klok did not take the question (:status).",
     "একটু পরে আবার পাঠান। বারবার হলে অ্যাডমিনকে জানান।": "Send again in a little while. If it keeps happening, tell an admin.",
-    "আপনার রোলে এই কাজের অনুমতি নেই। যার অনুমতি আছে (অ্যাডমিন) তাকে বলুন।": "Your role is not allowed to do this. Ask someone who is (an admin)."
+    "আপনার রোলে এই কাজের অনুমতি নেই। যার অনুমতি আছে (অ্যাডমিন) তাকে বলুন।": "Your role is not allowed to do this. Ask someone who is (an admin).",
+    "সহকারী :count টি স্লিপ বানিয়েছে: দেখে রাখুন": "The assistant made :count slip(s): check them",
+    "সহকারী উত্তর দিয়েছে": "The assistant answered",
+    "সহকারী উত্তর দিতে পারেনি": "The assistant could not answer",
+    "সব ডিভাইস থেকে সাইন আউট": "Sign out on every device",
+    "একটি সাইন-ইন বন্ধ": "End one sign-in",
+    ":name সব ডিভাইস থেকে বের হয়ে যাবেন (:count টি সাইন-ইন)।": ":name will be signed out on every device (:count sign-ins).",
+    ":name-এর :device (:ip) সাইন-ইনটি বন্ধ হবে।": ":name's sign-in on :device (:ip) will end."
 }

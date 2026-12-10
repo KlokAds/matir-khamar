@@ -5,6 +5,8 @@ use App\Models\Account;
 use App\Models\AgentDraft;
 use App\Models\AgentMessage;
 use App\Models\AgentTurn;
+use App\Models\AppNotification;
+use App\Models\AuditLog;
 use App\Models\CostCenter;
 use App\Models\Item;
 use App\Models\JournalEntry;
@@ -15,6 +17,7 @@ use Database\Seeders\KhamarSetupSeeder;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -360,4 +363,54 @@ it('cancels an entry for an admin by the app\'s own reversal, marked as the assi
     $this->actingAs($this->owner)->postJson("/agent/drafts/{$cancel['draft_id']}/confirm")->assertOk();
     $reversal = JournalEntry::query()->whereKey($entry->fresh()->reversed_by_id)->firstOrFail();
     expect($reversal->type)->toBe('reversal')->and($reversal->via)->toBe('agent');
+});
+
+// --- Notifications, team and safety (owner, 10 Dec) -----------------------------------------
+
+it('puts the answer on the phone\'s notification bar, unless the person is looking at the chat', function () {
+    [$turn] = ($this->ask)($this->manager);
+    ($this->answer)($turn, ['reply' => "মাসে খরচ ৳১২,০০০\nCHOICES: খাতা | রিপোর্ট"])->assertOk();
+
+    $note = AppNotification::query()->where('user_id', $this->manager->id)->sole();
+    expect($note->title)->toBe('সহকারী উত্তর দিয়েছে')
+        ->and($note->body)->toBe('মাসে খরচ ৳১২,০০০')
+        ->and($note->url)->toBe('/dashboard?agent=1');
+
+    [$second] = ($this->ask)($this->manager, 'arekta');
+    $this->actingAs($this->manager)->getJson('/agent/chat?open=1')->assertOk();
+    ($this->answer)($second, ['reply' => 'ok'])->assertOk();
+    expect(AppNotification::query()->where('user_id', $this->manager->id)->count())->toBe(1);
+});
+
+it('tells an admin who is signed in and who keeps failing to sign in, and throws a session out on the tap', function () {
+    $this->owner->forceFill(['is_super' => false])->save();
+    foreach (range(1, 5) as $i) {
+        AuditLog::query()->create(['action' => 'login_failed', 'ip' => '203.0.113.9', 'new_values' => ['email' => 'owner@x.test'], 'created_at' => now()]);
+    }
+    DB::table('sessions')->insert([
+        'id' => 'stranger-session-id', 'user_id' => $this->manager->id, 'ip_address' => '203.0.113.9',
+        'user_agent' => 'python-requests/2.31', 'payload' => '', 'last_activity' => now()->getTimestamp(),
+    ]);
+
+    [, $token] = ($this->ask)($this->owner, 'keu hacker kina dekho');
+    $seen = ($this->tool)($token, 'team_and_security')->json('result.structuredContent');
+
+    expect(collect($seen['team'])->pluck('name'))->toContain($this->manager->name)
+        ->and($seen['warnings'][0])->toContain('5 failed sign-ins from 203.0.113.9')
+        ->and(json_encode($seen))->not->toContain('stranger-session-id');
+    $open = collect($seen['open_sessions'])->firstWhere('ip', '203.0.113.9');
+    expect($open['device'])->toBe('other, a script or bot');
+
+    $draft = ($this->tool)($token, 'end_session', ['session' => $open['session'], 'reason' => 'অচেনা ডিভাইস'])->json('result.structuredContent');
+    expect(DB::table('sessions')->where('id', 'stranger-session-id')->exists())->toBeTrue();
+
+    $this->actingAs($this->owner)->postJson("/agent/drafts/{$draft['draft_id']}/confirm")->assertOk();
+    expect(DB::table('sessions')->where('id', 'stranger-session-id')->exists())->toBeFalse()
+        ->and(AuditLog::query()->where('action', 'session_ended')->exists())->toBeTrue();
+});
+
+it('keeps the team and sign-ins from a role that may not read the audit log', function () {
+    [, $token] = ($this->ask)($this->manager);
+    $response = ($this->tool)($token, 'team_and_security')->assertOk();
+    expect($response->json('result.isError'))->toBeTrue();
 });
