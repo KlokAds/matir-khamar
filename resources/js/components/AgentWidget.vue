@@ -282,12 +282,12 @@ function pieces(text: string): Piece[] {
 }
 
 onMounted(() => {
-    // A notification opens the chat (/dashboard?agent=1); a work notification asks about its thing at once (&watch=).
+    // A notification only opens the chat (/dashboard?agent=1); Momo asks nothing by itself. Older work
+    // notifications also carry &watch=, which is dropped.
     const params = new URLSearchParams(location.search);
 
     if (params.get('agent') === '1') {
         setOpen(true);
-        const watch = params.get('watch');
         params.delete('agent');
         params.delete('watch');
         history.replaceState(
@@ -295,10 +295,6 @@ onMounted(() => {
             '',
             location.pathname + (params.toString() ? `?${params}` : ''),
         );
-
-        if (watch && /^[a-f0-9]{12}$/.test(watch)) {
-            void refresh().then(() => send('', [], watch));
-        }
     }
 
     if (agent.open || !agent.loaded) {

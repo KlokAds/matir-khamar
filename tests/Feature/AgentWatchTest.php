@@ -111,23 +111,23 @@ it('lets the AI find the ids a form needs, and the watch list, as the person', f
     expect(AgentTurn::query()->count())->toBe(1);
 });
 
-it('sends each new thing to the phone once a day through the day, opening Momo with the question asked', function () {
+it('sends each new thing to the phone once a day through the day; the tap only opens Momo, nothing asked', function () {
     ($this->expense)(1250);
     ($this->expense)(1250);
 
     expect(app(FarmWatch::class)->sendNew())->toBeGreaterThan(0);
     $note = AppNotification::query()->where('user_id', $this->owner->id)->where('title', 'like', 'মোমো · %')->firstOrFail();
-    expect($note->url)->toMatch('#^/dashboard\?agent=1&watch=[a-f0-9]{12}$#');
+    expect($note->url)->toBe('/dashboard?agent=1');
 
-    // The tap asks Momo about that very thing.
-    Http::fake(['hub.test/*' => Http::response([], 202)]);
-    $this->actingAs($this->owner)->postJson('/agent/messages', ['text' => '', 'watch' => substr($note->url, -12)])->assertOk();
-    expect(AgentMessage::query()->where('user_id', $this->owner->id)->where('role', 'user')->latest('id')->value('text'))
-        ->toContain('দুবার')->toContain('এখন কী করব');
+    // The thing waits in the chat as a card; no question goes to Klok by itself.
+    expect(AgentMessage::query()->where('user_id', $this->owner->id)->where('role', 'watch')->sole()->text)->toContain('দুবার')
+        ->and(AgentMessage::query()->where('role', 'user')->exists())->toBeFalse()
+        ->and(AgentTurn::query()->exists())->toBeFalse();
 
     $count = AppNotification::query()->count();
     expect(app(FarmWatch::class)->sendNew())->toBe(0)
-        ->and(AppNotification::query()->count())->toBe($count);
+        ->and(AppNotification::query()->count())->toBe($count)
+        ->and(AgentMessage::query()->where('role', 'watch')->count())->toBe(1);
 });
 
 it('does not send again through the day what the morning list already told', function () {
