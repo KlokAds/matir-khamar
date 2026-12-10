@@ -111,13 +111,14 @@ it('lets the AI find the ids a form needs, and the watch list, as the person', f
     expect(AgentTurn::query()->count())->toBe(1);
 });
 
-it('sends each new thing to the phone once a day through the day; the tap only opens Momo, nothing asked', function () {
+it('sends each new thing to the phone once a day through the day; the tap opens its page, nothing asked', function () {
     ($this->expense)(1250);
     ($this->expense)(1250);
 
     expect(app(FarmWatch::class)->sendNew())->toBeGreaterThan(0);
     $note = AppNotification::query()->where('user_id', $this->owner->id)->where('title', 'like', 'মোমো · %')->firstOrFail();
-    expect($note->url)->toBe('/dashboard?agent=1');
+    // The tap opens the page the thing is about, not the chat.
+    expect($note->url)->toStartWith('/')->not->toContain('agent=1');
 
     // The thing waits in the chat as a card; no question goes to Klok by itself.
     expect(AgentMessage::query()->where('user_id', $this->owner->id)->where('role', 'watch')->sole()->text)->toContain('দুবার')

@@ -137,8 +137,8 @@ class FarmWatch
     /**
      * Through the day (09:00-21:00, once an hour), each thing that newly needs this person goes to their phone on its
      * own, once a day, at most three a run (the owner, 10 Dec 2026: "AI nijei notification pathabe kajer", "matir
-     * khamarer o same"). They go into the chat as a watch card too; a tap only opens Momo there, nothing is asked by
-     * itself (the owner, 10 Dec: "Momo ero same hote hobe", as KlokOne's Toto).
+     * khamarer o same"). They go into the chat as a watch card too; a tap opens the page the thing is about, and Momo
+     * never asks anything by itself (the owner, 10 Dec: "Momo ero same hote hobe", as KlokOne's Toto).
      */
     public function sendNew(): int
     {
@@ -173,7 +173,8 @@ class FarmWatch
                     app(PushSender::class)->toUsers([$user], [
                         'title' => Tr::get('মোমো').' · '.$item['title'],
                         'body' => $item['detail'],
-                        'url' => '/dashboard?agent=1',
+                        // the page it is about, not the chat (owner 10 Dec, as for KlokOne's Toto)
+                        'url' => $item['href'],
                         'tag' => 'agent-watch-'.$this->key($item),
                     ]);
                     $sent++;

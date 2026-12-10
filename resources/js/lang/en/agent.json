@@ -56,5 +56,6 @@
     "আপনি": "You",
     "আপনার কথার উত্তর": "Replying to you",
     "মোমোর কথার উত্তর": "Replying to Momo",
-    "উত্তর বাদ দিন": "Drop the reply"
+    "উত্তর বাদ দিন": "Drop the reply",
+    "Enter চাপলে পাঠানো হয়, Shift+Enter নতুন লাইন। “খাতায় তুলুন” না চাপা পর্যন্ত কিছুই খাতায় ওঠে না।": "Enter sends, Shift+Enter is a new line. Nothing goes into the books until you tap “Put it in the khata”."
 }
