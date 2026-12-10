@@ -65,8 +65,10 @@ class AgentController extends Controller
             'images' => ['nullable', 'array', 'max:4'],
             'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
             'page' => ['nullable', 'string', 'max:255'],
+            'reply_to' => ['nullable', 'integer'],
         ]);
         $text = trim((string) ($data['text'] ?? ''));
+        $replyTo = $this->replyTo($user, $data['reply_to'] ?? null);
 
         if ($text === '' && empty($data['images'])) {
             throw ValidationException::withMessages(['text' => __('কিছু লিখুন বা ছবি দিন।')]);
@@ -98,6 +100,7 @@ class AgentController extends Controller
             'text' => $text,
             'images' => $images ?: null,
             'page' => $data['page'] ?? null,
+            'reply_to' => $replyTo,
         ]);
 
         if (($error = $hub->send($turn, $plain, $user, $question)) !== null) {
@@ -106,6 +109,32 @@ class AgentController extends Controller
         }
 
         return response()->json($this->state($user));
+    }
+
+    /**
+     * The earlier message a swipe picked (owner 10 Dec: "ze message ke ami reply kore ok ba oi change message ba
+     * instruction dibo otai kaj korbe"). Only this person's own chat; its words come from here, not the phone.
+     *
+     * @return array{id: int, mine: bool, text: string}|null
+     */
+    private function replyTo(User $user, mixed $id): ?array
+    {
+        if ($id === null) {
+            return null;
+        }
+
+        $message = AgentMessage::query()->where('user_id', $user->id)
+            ->whereIn('role', ['user', 'assistant', 'watch'])->whereKey((int) $id)->first();
+
+        if ($message === null) {
+            throw ValidationException::withMessages(['reply_to' => __('যে কথার উত্তর দিচ্ছেন সেটি আর নেই। উত্তর বাদ দিয়ে আবার লিখুন।')]);
+        }
+
+        return [
+            'id' => $message->id,
+            'mine' => $message->role === 'user',
+            'text' => mb_substr($this->choices($message)[0], 0, 2000),
+        ];
     }
 
     /** Klok's hub answers a turn (signed with this app's key). */
@@ -514,6 +543,7 @@ class AgentController extends Controller
                     'choices' => $choices,
                     'images' => collect($m->images ?? [])->keys()->map(fn (int $i) => route('agent.image', [$m->id, $i]))->all(),
                     'drafts' => $m->drafts ?? [],
+                    'reply_to' => $m->reply_to,
                     'at' => $m->created_at?->toIso8601String(),
                 ];
             })->all(),

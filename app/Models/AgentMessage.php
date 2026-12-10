@@ -20,14 +20,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property list<string>|null $images stored paths (local disk)
  * @property list<string>|null $drafts draft ids shown under this message
  * @property string|null $page
+ * @property array{id: int, mine: bool, text: string}|null $reply_to the earlier message this one answers (swipe to reply)
  * @property CarbonImmutable|null $created_at
  */
-#[Fillable(['user_id', 'conversation', 'turn_id', 'role', 'text', 'images', 'drafts', 'page'])]
+#[Fillable(['user_id', 'conversation', 'turn_id', 'role', 'text', 'images', 'drafts', 'page', 'reply_to'])]
 class AgentMessage extends Model
 {
     protected function casts(): array
     {
-        return ['images' => 'array', 'drafts' => 'array'];
+        return ['images' => 'array', 'drafts' => 'array', 'reply_to' => 'array'];
     }
 
     /** @return BelongsTo<User, $this> */

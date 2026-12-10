@@ -52,8 +52,12 @@ export type AgentMessage = {
     choices: string[];
     images: string[];
     drafts: string[];
+    reply_to: AgentReply | null;
     at: string | null;
 };
+
+/** The earlier message a new one answers (swipe to reply). */
+export type AgentReply = { id: number; mine: boolean; text: string };
 
 type State = {
     open: boolean;
@@ -65,6 +69,8 @@ type State = {
     messages: AgentMessage[];
     drafts: Record<string, AgentDraft>;
     busyDraft: string | null;
+    /** The message picked with a swipe, shown over the box until sent or cancelled. */
+    replyTo: AgentReply | null;
 };
 
 const OPEN_KEY = 'khamar-agent-open';
@@ -87,6 +93,7 @@ export const agent = reactive<State>({
     messages: [],
     drafts: {},
     busyDraft: null,
+    replyTo: null,
 });
 
 let timer: number | undefined;
@@ -256,10 +263,20 @@ export async function send(text: string, photos: File[]): Promise<boolean> {
     form.append('page', `${location.pathname}${location.search}`.slice(0, 255));
     photos.forEach((photo) => form.append('images[]', photo));
 
+    if (agent.replyTo) {
+        form.append('reply_to', String(agent.replyTo.id));
+    }
+
     agent.sending = true;
 
     try {
-        return await call('POST', '/agent/messages', form);
+        const taken = await call('POST', '/agent/messages', form);
+
+        if (taken) {
+            agent.replyTo = null;
+        }
+
+        return taken;
     } finally {
         agent.sending = false;
     }
