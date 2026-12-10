@@ -246,7 +246,7 @@ type Piece = { label: string; href?: string; internal?: boolean };
 function pieces(text: string): Piece[] {
     const out: Piece[] = [];
     const re =
-        /(https?:\/\/[^\s<>()"']+[^\s<>()"'.,;:!?।])|((?<![\w/.])\/[a-z][\w\-/]*(?:\?[\w=&%\-]*)?)/gi;
+        /(https?:\/\/[^\s<>()"']+[^\s<>()"'.,;:!?।])|((?<![\w/.])\/[a-z][\w/-]*(?:\?[\w=&%-]*)?)/gi;
     let last = 0;
 
     for (const m of text.matchAll(re)) {
