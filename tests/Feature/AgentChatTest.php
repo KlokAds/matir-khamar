@@ -1,5 +1,6 @@
 <?php
 
+use App\Agent\KlokHub;
 use App\Enums\Role;
 use App\Models\Account;
 use App\Models\AgentDraft;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -480,4 +482,44 @@ it('takes a reply only to a message in the person\'s own chat', function () {
     $this->actingAs($this->manager)->postJson('/agent/messages', ['text' => 'ok', 'reply_to' => $theirs->id])
         ->assertUnprocessable()->assertJsonValidationErrors('reply_to');
     expect(AgentMessage::query()->where('user_id', $this->manager->id)->exists())->toBeFalse();
+});
+
+it('tells the AI what became of each earlier slip, and sends the whole working chat', function () {
+    [$turn, $token] = ($this->ask)($this->manager);
+    $booked = ($this->tool)($token, 'add_entry', ($this->expense)())->json('result.structuredContent.draft_id');
+    $refused = ($this->tool)($token, 'add_entry', [...($this->expense)(), 'description' => 'আরেকটি বিল'])->json('result.structuredContent.draft_id');
+    ($this->answer)($turn, ['reply' => 'দুটি স্লিপ বানালাম।', 'drafts' => [$booked, $refused]])->assertOk();
+
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$booked}/confirm")->assertOk();
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$refused}/discard")->assertOk();
+
+    // A long chat: more than the old twelve lines go with the next question.
+    foreach (range(1, 20) as $i) {
+        AgentMessage::query()->create(['user_id' => $this->manager->id, 'conversation' => AgentMessage::currentConversation($this->manager), 'role' => 'note', 'text' => "line {$i}"]);
+    }
+
+    ($this->ask)($this->manager, 'bill ta ki rakha hoyeche?');
+    $messages = collect(end($this->sent)['messages']);
+    $momo = $messages->first(fn (array $m) => $m['role'] === 'assistant' && str_starts_with($m['text'], 'দুটি স্লিপ'));
+    $number = JournalEntry::query()->where('agent_draft_id', $booked)->value('number');
+
+    expect($messages->count())->toBeGreaterThan(20)
+        ->and($momo['text'])->toContain("[What became of this answer's slips:")
+        ->and($momo['text'])->toContain("DONE, confirmed by the person: number {$number}")
+        ->and($momo['text'])->toContain('the person said no: not done')
+        ->and(end($this->sent)['instructions'])->toContain('never say it still waits for a tap');
+});
+
+it('keeps the page\'s own message on a slip it books, and a refusal as FAILED', function () {
+    config(['agent_actions' => formCatalog()]);
+    [$turn, $token] = ($this->ask)($this->manager, 'kal sokal 8 tay tika dite mone koriyo');
+    $id = ($this->tool)($token, 'app_action', ['action' => 'reminder_add', 'fields' => ['title' => 'টিকা দেওয়া', 'due_at' => '2026-12-11 08:00', 'repeat' => 'none']])
+        ->json('result.structuredContent.draft_id');
+
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$id}/confirm")->assertOk();
+    expect(AgentDraft::query()->findOrFail($id)->result['message'] ?? null)->not->toBeNull();
+
+    $failed = AgentDraft::query()->findOrFail($id)->replicate()->forceFill(['id' => (string) Str::ulid(), 'status' => 'pending', 'result' => ['error' => 'তারিখ ভুল']]);
+    $failed->save();
+    expect(KlokHub::slipsNote([$failed->id], collect([$failed->id => $failed])))->toContain('FAILED when tapped: তারিখ ভুল');
 });
