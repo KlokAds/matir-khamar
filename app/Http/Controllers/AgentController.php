@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Agent\DraftFailed;
 use App\Agent\EntrySource;
 use App\Agent\KlokHub;
 use App\Mcp\Servers\KlokServer;
@@ -229,7 +230,31 @@ class AgentController extends Controller
         $user = $this->user($request);
         $this->ownDraft($user, $draft);
 
-        $result = DB::transaction(function () use ($user, $draft) {
+        try {
+            $result = $this->book($user, $draft);
+        } catch (DraftFailed $e) {
+            // Nothing was booked; the slip keeps why, so the next answer knows it failed (and the person can try again).
+            $draft->forceFill(['result' => ['error' => $e->getMessage()]])->save();
+
+            throw ValidationException::withMessages(['draft' => $e->getMessage()]);
+        }
+
+        $number = $result['entry']['number'] ?? '';
+        $this->note($user, $draft->turn_id, is_string($result['message'] ?? null) && $result['message'] !== '' && $number === ''
+            ? __('হয়ে গেছে (মোমো দিয়ে): :message', ['message' => $result['message']])
+            : __('রাখা হয়েছে :number (মোমো দিয়ে)।', ['number' => $number]));
+
+        return response()->json($this->state($user));
+    }
+
+    /**
+     * Books one pending slip as the person, in one transaction.
+     *
+     * @return array<string, mixed>
+     */
+    private function book(User $user, AgentDraft $draft): array
+    {
+        return DB::transaction(function () use ($user, $draft) {
             $draft = AgentDraft::query()->lockForUpdate()->findOrFail($draft->id);
 
             if (! $draft->isPending()) {
@@ -243,7 +268,7 @@ class AgentController extends Controller
             try {
                 $result = $tool->perform($draft->args, $user, $draft->id);
             } catch (KlokToolError $e) {
-                throw ValidationException::withMessages(['draft' => $e->getMessage()]);
+                throw new DraftFailed($e->getMessage());
             }
 
             $entryId = $result['entry']['id'] ?? null;
@@ -253,6 +278,8 @@ class AgentController extends Controller
                     'number' => $result['entry']['number'] ?? null,
                     'link' => $result['entry']['link'] ?? null,
                     'cancelled' => $result['cancelled']['number'] ?? null,
+                    // the page's own message ("saved, but ..."), so Momo and the person see what really happened
+                    'message' => is_string($result['message'] ?? null) && $result['message'] !== '' ? $result['message'] : null,
                 ]),
                 'journal_entry_id' => $entryId,
                 'saved_at' => now(),
@@ -264,11 +291,6 @@ class AgentController extends Controller
 
             return $result;
         });
-
-        $number = $result['entry']['number'] ?? '';
-        $this->note($user, $draft->turn_id, __('রাখা হয়েছে :number (মোমো দিয়ে)।', ['number' => $number]));
-
-        return response()->json($this->state($user));
     }
 
     public function discard(Request $request, AgentDraft $draft): JsonResponse

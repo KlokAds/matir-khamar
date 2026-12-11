@@ -10,6 +10,7 @@ return array(
     'App\\Actions\\Fortify\\CreateNewUser' => $baseDir . '/app/Actions/Fortify/CreateNewUser.php',
     'App\\Actions\\Fortify\\RedirectIfTwoFactorRequired' => $baseDir . '/app/Actions/Fortify/RedirectIfTwoFactorRequired.php',
     'App\\Actions\\Fortify\\ResetUserPassword' => $baseDir . '/app/Actions/Fortify/ResetUserPassword.php',
+    'App\\Agent\\DraftFailed' => $baseDir . '/app/Agent/DraftFailed.php',
     'App\\Agent\\EntrySource' => $baseDir . '/app/Agent/EntrySource.php',
     'App\\Agent\\FarmWatch' => $baseDir . '/app/Agent/FarmWatch.php',
     'App\\Agent\\FormAction' => $baseDir . '/app/Agent/FormAction.php',

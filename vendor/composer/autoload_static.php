@@ -665,6 +665,7 @@ class ComposerStaticInitf99ed031fccbfd456ed85e65182c2af8
         'App\\Actions\\Fortify\\CreateNewUser' => __DIR__ . '/../..' . '/app/Actions/Fortify/CreateNewUser.php',
         'App\\Actions\\Fortify\\RedirectIfTwoFactorRequired' => __DIR__ . '/../..' . '/app/Actions/Fortify/RedirectIfTwoFactorRequired.php',
         'App\\Actions\\Fortify\\ResetUserPassword' => __DIR__ . '/../..' . '/app/Actions/Fortify/ResetUserPassword.php',
+        'App\\Agent\\DraftFailed' => __DIR__ . '/../..' . '/app/Agent/DraftFailed.php',
         'App\\Agent\\EntrySource' => __DIR__ . '/../..' . '/app/Agent/EntrySource.php',
         'App\\Agent\\FarmWatch' => __DIR__ . '/../..' . '/app/Agent/FarmWatch.php',
         'App\\Agent\\FormAction' => __DIR__ . '/../..' . '/app/Agent/FormAction.php',

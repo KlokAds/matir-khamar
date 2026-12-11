@@ -2,11 +2,13 @@
 
 namespace App\Agent;
 
+use App\Models\AgentDraft;
 use App\Models\AgentMessage;
 use App\Models\AgentProblem;
 use App\Models\AgentTurn;
 use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
@@ -19,7 +21,8 @@ use Illuminate\Support\Facades\Storage;
 class KlokHub
 {
     /** Earlier lines sent with a question, for context. */
-    private const HISTORY = 12;
+    /** The whole working chat goes with each question, so Momo never asks again what was already said. */
+    private const HISTORY = 60;
 
     public function configured(): bool
     {
@@ -83,20 +86,54 @@ class KlokHub
             ."Nothing is saved until they tap the slip, as always.)\n\n".$message->text;
     }
 
+    /**
+     * What became of an earlier answer's slips, so the next answer never says a booked slip still waits (owner 11 Dec,
+     * from KlokOne: "erokom ki sob agent e kore rakhco na ki?").
+     *
+     * @param  list<string>  $ids
+     * @param  Collection<string, AgentDraft>  $drafts
+     */
+    public static function slipsNote(array $ids, Collection $drafts): string
+    {
+        $lines = collect($ids)->map(fn (string $id) => $drafts->get($id))->filter()->map(function (AgentDraft $d) {
+            $what = $d->tool.(isset($d->preview['label']) ? ' ('.$d->preview['label'].')' : '')
+                .(isset($d->preview['description']) ? ' "'.$d->preview['description'].'"' : '');
+            $result = collect($d->result ?? [])->except('link')->map(fn ($v, $k) => "{$k} {$v}")->implode(', ');
+
+            return "- {$what}: ".match (true) {
+                $d->status === 'saved' => 'DONE, confirmed by the person'.($result !== '' ? ": {$result}" : ''),
+                $d->status === 'discarded' => 'the person said no: not done',
+                $d->status === 'undone' => 'done, then taken back by the person: not in the books now',
+                isset($d->result['error']) => 'FAILED when tapped: '.$d->result['error'],
+                ! $d->isPending() => 'ran out unconfirmed: not done',
+                default => 'waiting for the person to tap it',
+            };
+        });
+
+        return $lines->isEmpty() ? '' : "\n\n[What became of this answer's slips:\n".$lines->implode("\n").']';
+    }
+
     /** @return array<string, mixed> */
     public function body(AgentTurn $turn, string $plainToken, User $user, AgentMessage $question): array
     {
-        $history = AgentMessage::query()
+        $earlier = AgentMessage::query()
             ->where('user_id', $user->id)
             ->where('conversation', $question->conversation)
             ->where('id', '<', $question->id)
             ->latest('id')
             ->limit(self::HISTORY)
             ->get()
-            ->reverse()
+            ->reverse();
+        $drafts = AgentDraft::query()->whereIn('id', $earlier->pluck('drafts')->filter()->flatten()->all())->get()->keyBy('id');
+
+        $history = $earlier
             ->map(fn (AgentMessage $m) => [
                 'role' => $m->role === 'user' ? 'user' : 'assistant',
-                'text' => $m->role === 'note' ? "[app] {$m->text}" : self::withReply($m),
+                'text' => match (true) {
+                    $m->role === 'note' => "[app] {$m->text}",
+                    $m->role === 'assistant' && $m->drafts => $m->text.self::slipsNote($m->drafts, $drafts),
+                    default => self::withReply($m),
+                },
             ])
             ->values()
             ->all();
