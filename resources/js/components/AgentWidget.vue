@@ -1000,6 +1000,23 @@ onMounted(() => {
                                             )
                                         }}</span
                                     >
+                                    <span
+                                        v-if="
+                                            agent.drafts[id].preview.photos
+                                                ?.length
+                                        "
+                                    >
+                                        ·
+                                        {{
+                                            t('মেমো: ছবি :numbers', {
+                                                numbers: agent.drafts[
+                                                    id
+                                                ].preview.photos
+                                                    ?.map(String)
+                                                    .join(', '),
+                                            })
+                                        }}</span
+                                    >
                                 </p>
 
                                 <div

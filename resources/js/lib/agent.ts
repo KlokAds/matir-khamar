@@ -37,6 +37,7 @@ export type AgentDraft = {
             after?: { qty: number };
         };
         cancels?: string;
+        photos?: number[];
         label?: string;
         message?: string;
     };

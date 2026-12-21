@@ -155,6 +155,8 @@ class KlokHub
             'instructions' => Instructions::for($user, $question->page),
             'messages' => [...$history, ['role' => 'user', 'text' => ($photos && ! $question->images
                 ? '(The attached photos are the ones they sent earlier in this chat; read them again for this answer.) '
+                : '').(count($photos) > 1
+                ? '('.count($photos).' photos, numbered 1 to '.count($photos).' in the order attached. Each slip\'s photos field names only its own memo.) '
                 : '').self::withReply($question)]],
             'images' => collect($photos)->map(fn (string $path) => [
                 'mime' => Storage::disk('local')->mimeType($path) ?: 'image/jpeg',
