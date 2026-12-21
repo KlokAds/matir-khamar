@@ -345,6 +345,20 @@ it('corrects a category by reversal and a corrected copy, never by editing', fun
     expect(($this->refused)('correct_entry', ['entry_id' => $original->id, 'description' => 'x', 'reason' => 'again']))->toContain('already cancelled');
 });
 
+it('moves an entry booked on the wrong day to the memo\'s day, the reversal staying on the old one', function () {
+    $booked = ($this->ok)('add_entry', ($this->expense)());
+
+    $result = ($this->ok)('correct_entry', ['entry_id' => $booked['entry']['id'], 'new_date' => '2026-11-15', 'reason' => 'মেমোর তারিখ ১৫/১১']);
+
+    $original = JournalEntry::query()->findOrFail($booked['entry']['id']);
+    expect($result['changes'])->toBe([['field' => 'date', 'from' => '2026-11-18', 'to' => '2026-11-15']])
+        ->and(JournalEntry::query()->findOrFail($original->reversed_by_id)->date->toDateString())->toBe('2026-11-18')
+        ->and(JournalEntry::query()->findOrFail($result['entry']['id'])->date->toDateString())->toBe('2026-11-15');
+
+    $booked = ($this->ok)('add_entry', ($this->expense)());
+    expect(($this->refused)('correct_entry', ['entry_id' => $booked['entry']['id'], 'new_date' => '2026-11-18', 'reason' => 'same day']))->toContain('Nothing to change');
+});
+
 it('asks which line when an entry has several, and corrects the account', function () {
     $booked = ($this->ok)('add_entry', ($this->expense)(['lines' => [
         ['account_id' => ($this->account)('5400')->id, 'cost_center_id' => ($this->center)('SHADHARON')->id, 'amount' => 1000],

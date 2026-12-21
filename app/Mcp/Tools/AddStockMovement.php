@@ -34,6 +34,8 @@ class AddStockMovement extends KlokTool
 
     protected bool $writes = true;
 
+    protected bool $attachesPhotos = true;
+
     protected function fields(JsonSchema $schema): array
     {
         return [

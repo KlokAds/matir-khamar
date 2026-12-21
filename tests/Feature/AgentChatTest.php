@@ -308,6 +308,24 @@ it('shows the memo again on a follow-up and attaches it to the slip made then', 
     expect(JournalEntry::query()->where('agent_draft_id', $draftId)->firstOrFail()->attachments)->toHaveCount(2);
 });
 
+it('attaches to a slip only the memo photos it names, when several were sent', function () {
+    $this->actingAs($this->manager)->post('/agent/messages', [
+        'text' => 'ei 3 ta memo likho',
+        'images' => [UploadedFile::fake()->image('a.jpg', 800, 600), UploadedFile::fake()->image('b.jpg', 800, 600), UploadedFile::fake()->image('c.jpg', 800, 600)],
+    ], ['Accept' => 'application/json'])->assertOk();
+    $turn = AgentTurn::query()->firstOrFail();
+    $body = end($this->sent);
+    expect(collect($body['messages'])->last()['text'])->toStartWith('(3 photos, numbered 1 to 3');
+
+    $draftId = ($this->tool)($body['mcp']['token'], 'add_entry', ($this->expense)() + ['photos' => [2]])->json('result.structuredContent.draft_id');
+    expect(AgentDraft::query()->findOrFail($draftId)->preview['photos'])->toBe([2]);
+    ($this->answer)($turn, ['reply' => 'স্লিপ', 'drafts' => [$draftId]]);
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$draftId}/confirm")->assertOk();
+
+    $files = JournalEntry::query()->where('agent_draft_id', $draftId)->firstOrFail()->attachments;
+    expect($files)->toHaveCount(1)->and($files->first()->original_name)->toBe('chat-photo-2.jpg');
+});
+
 it('gives no chat to an investor-only login', function () {
     $investor = User::factory()->create(['role' => Role::Investor]);
     $this->actingAs($investor)->getJson('/agent/chat')->assertForbidden();

@@ -513,8 +513,12 @@ class AgentController extends Controller
     {
         $question = AgentMessage::query()->where('turn_id', $draft->turn_id)->where('role', 'user')->first();
 
-        foreach ($question ? AgentMessage::photosFor($question) : [] as $i => $path) {
-            if (! Storage::disk('local')->exists($path)) {
+        $photos = $question ? AgentMessage::photosFor($question) : [];
+        // Only the memo this slip is about when Momo named it (owner 21 Dec: four memos, every slip got all four).
+        $chosen = KlokTool::photoNumbers($draft->args);
+
+        foreach ($photos as $i => $path) {
+            if (($chosen !== [] && ! in_array($i + 1, $chosen, true)) || ! Storage::disk('local')->exists($path)) {
                 continue;
             }
 

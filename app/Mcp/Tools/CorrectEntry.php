@@ -27,7 +27,7 @@ use Laravel\Mcp\Server\Attributes\Description;
  * wrong entry, its reversal and the right one, each with who made it.
  */
 #[Description(<<<'TXT'
-Correct an expense or income entry: its account (খাত), its category (cost center), a line's amount or memo, or the description. As in the app, a booked voucher is never edited or deleted: the old one is cancelled by a reversal (উল্টো এন্ট্রি) and a corrected copy is booked, both by Klok and both dated the original day unless date is given (a locked month refuses this). Everything else (date, money place or credit party, reference, other lines, attached vouchers) is carried over. With more than one account line, say which one with line_id (get_entry). reason is required and is kept on the reversal. Only expense and income entries that are not cancelled can be corrected; stock, animal and other entries are corrected in the app.
+Correct an expense or income entry: its account (খাত), its category (cost center), a line's amount or memo, the description, or its day (new_date, when the memo's date is not the booked one). As in the app, a booked voucher is never edited or deleted: the old one is cancelled by a reversal (উল্টো এন্ট্রি) and a corrected copy is booked, both by Klok and both dated the original day unless date is given (a locked month refuses this). Everything else (date, money place or credit party, reference, other lines, attached vouchers) is carried over. With more than one account line, say which one with line_id (get_entry). reason is required and is kept on the reversal. Only expense and income entries that are not cancelled can be corrected; stock, animal and other entries are corrected in the app.
 TXT)]
 class CorrectEntry extends KlokTool
 {
@@ -51,6 +51,7 @@ class CorrectEntry extends KlokTool
             'description' => $schema->string()->max(255)->description('New description for the voucher.'),
             'reason' => $schema->string()->min(3)->max(200)->required()->description('Why it is corrected, in a few words (kept on the reversal).'),
             'date' => $schema->string()->format('date')->description('Day for the reversal and the corrected copy. Default: the original entry\'s day.'),
+            'new_date' => $schema->string()->format('date')->description('The right day for the voucher (YYYY-MM-DD), when it was booked on the wrong one: the corrected copy is booked on new_date, the reversal stays on the old day.'),
         ];
     }
 
@@ -66,6 +67,7 @@ class CorrectEntry extends KlokTool
             'description' => ['nullable', 'string', 'max:255'],
             'reason' => ['required', 'string', 'min:3', 'max:200'],
             'date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'new_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
         ]);
 
         $entry = JournalEntry::query()->with('lines.account')->find((int) $data['entry_id']);
@@ -95,8 +97,10 @@ class CorrectEntry extends KlokTool
         $lineChange = array_filter(array_intersect_key($data, array_flip(['account_id', 'cost_center_id', 'amount'])), fn ($v) => $v !== null) + (array_key_exists('memo', $request->all()) ? ['memo' => $data['memo'] ?? ''] : []);
         $newDescription = isset($data['description']) && $data['description'] !== $entry->description ? $data['description'] : null;
 
-        if ($lineChange === [] && $newDescription === null) {
-            throw new KlokToolError('Nothing to change: give account_id, cost_center_id, amount, memo or description.');
+        $newDate = isset($data['new_date']) && $data['new_date'] !== $entry->date->toDateString() ? $data['new_date'] : null;
+
+        if ($lineChange === [] && $newDescription === null && $newDate === null) {
+            throw new KlokToolError('Nothing to change: give account_id, cost_center_id, amount, memo, description or new_date.');
         }
 
         $target = null;
@@ -148,6 +152,10 @@ class CorrectEntry extends KlokTool
             $changes[] = ['field' => 'description', 'from' => $entry->description, 'to' => $newDescription];
         }
 
+        if ($newDate !== null) {
+            $changes[] = ['field' => 'date', 'from' => $entry->date->toDateString(), 'to' => $newDate];
+        }
+
         if ($changes === []) {
             throw new KlokToolError('Nothing to change: the entry already says that.');
         }
@@ -172,9 +180,9 @@ class CorrectEntry extends KlokTool
 
         $date = $data['date'] ?? $entry->date->toDateString();
 
-        [$reversal, $corrected] = DB::transaction(function () use ($entry, $type, $date, $data, $form, $newDescription) {
+        [$reversal, $corrected] = DB::transaction(function () use ($entry, $type, $date, $newDate, $data, $form, $newDescription) {
             $reversal = app(Ledger::class)->reverse($entry, $date, 'সংশোধন (Klok): '.$data['reason']);
-            $corrected = app(SplitEntry::class)->post($type, $date, $newDescription ?? $entry->description, $form, [
+            $corrected = app(SplitEntry::class)->post($type, $newDate ?? $date, $newDescription ?? $entry->description, $form, [
                 'party_id' => $entry->party_id,
                 'reference' => $entry->reference,
             ]);

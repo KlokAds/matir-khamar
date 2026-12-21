@@ -59,5 +59,6 @@
     "উত্তর বাদ দিন": "Drop the reply",
     "Enter চাপলে পাঠানো হয়, Shift+Enter নতুন লাইন। “খাতায় তুলুন” না চাপা পর্যন্ত কিছুই খাতায় ওঠে না।": "Enter sends, Shift+Enter is a new line. Nothing goes into the books until you tap “Put it in the khata”.",
     "হোস্টিং-এর নিরাপত্তা চেক পাতাটি আটকাচ্ছে। একটু পরে পাতাটি নিজে রিফ্রেশ করে আবার পাঠান; লেখা বাক্সেই থাকবে।": "The hosting's security check is blocking the page. In a little while refresh the page yourself and send again; your words stay in the box.",
-    "হোস্টিং-এর নিরাপত্তা চেক: পাতাটি আবার খুলছি, তারপর আবার পাঠান।": "The hosting's security check: opening the page again, then send again."
+    "হোস্টিং-এর নিরাপত্তা চেক: পাতাটি আবার খুলছি, তারপর আবার পাঠান।": "The hosting's security check: opening the page again, then send again.",
+    "মেমো: ছবি :numbers": "Memo: photo :numbers"
 }

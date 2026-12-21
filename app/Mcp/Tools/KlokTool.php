@@ -44,6 +44,9 @@ abstract class KlokTool extends Tool
     /** Whether the tool changes the books. */
     protected bool $writes = false;
 
+    /** Whether what it books can carry the memo photos sent in the in-app chat. */
+    protected bool $attachesPhotos = false;
+
     /**
      * The tool's own arguments.
      *
@@ -66,6 +69,8 @@ abstract class KlokTool extends Tool
     {
         return [
             ...$this->fields($schema),
+            // Owner 21 Dec 2026: four memos in one message, and every slip got all four photos.
+            ...($this->attachesPhotos ? ['photos' => $schema->array()->max(10)->items($schema->integer()->min(1)->max(10))->description('In-app chat only: which of the photos sent in the chat are THIS voucher\'s memo, by number (1 = the first photo). Only those are attached when the person confirms. Give it whenever more than one photo was sent; one slip per memo. Ignored over /mcp.')] : []),
             ...($this->writes ? ['request_id' => $schema->string()->format('uuid')->description('A new UUID for this change. If the call is sent again with the same request_id, nothing is booked twice and the first result comes back.')] : []),
         ];
     }
@@ -181,7 +186,7 @@ abstract class KlokTool extends Tool
             'turn_id' => $turn->id,
             'tool' => $this->name(),
             'args' => $args,
-            'preview' => $this->preview($result),
+            'preview' => [...$this->preview($result), ...(self::photoNumbers($args) !== [] ? ['photos' => self::photoNumbers($args)] : [])],
             'status' => 'pending',
             'expires_at' => now()->addHours(AgentDraft::HOURS),
         ]);
@@ -192,6 +197,23 @@ abstract class KlokTool extends Tool
             'preview' => $draft->preview,
             'next' => 'NOT saved yet. The app shows the user this draft as a slip with a confirm button; it is booked only when the user taps it. Tell the user in one or two lines what the slip will book and ask them to check it. Never say it is saved.',
         ];
+    }
+
+    /**
+     * The chat photos a draft says are its memo (1 = the first), or none when it names none.
+     *
+     * @param  array<string, mixed>  $args
+     * @return list<int>
+     */
+    public static function photoNumbers(array $args): array
+    {
+        $photos = $args['photos'] ?? null;
+
+        if (! is_array($photos)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(array_map(fn ($n) => is_numeric($n) ? (int) $n : 0, $photos), fn (int $n) => $n >= 1 && $n <= 10)));
     }
 
     /**
