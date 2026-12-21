@@ -43,6 +43,21 @@ import MomoIcon from '@/components/MomoIcon.vue';
  * It looks like the farm's khata (owner OK, 10 Dec 2026): a ruled page, cash-memo slips with a seal.
  */
 const text = ref('');
+
+/** The words in the box survive a page reload (the hosting's browser check reloads the page). */
+const UNSENT_KEY = 'momo-unsent';
+
+function keepUnsent(value: string): void {
+    try {
+        if (value) {
+            sessionStorage.setItem(UNSENT_KEY, value);
+        } else {
+            sessionStorage.removeItem(UNSENT_KEY);
+        }
+    } catch {
+        // no storage: the words just stay in the box
+    }
+}
 const photos = ref<{ file: File; url: string }[]>([]);
 const list = ref<HTMLElement | null>(null);
 const box = ref<HTMLTextAreaElement | null>(null);
@@ -158,6 +173,7 @@ async function submit(): Promise<void> {
 
     if (taken) {
         text.value = '';
+        keepUnsent('');
         photos.value.forEach((p) => URL.revokeObjectURL(p.url));
         photos.value = [];
         await nextTick();
@@ -191,6 +207,7 @@ function onKey(event: KeyboardEvent): void {
  */
 function onInput(event: Event): void {
     text.value = (event.target as HTMLTextAreaElement).value;
+    keepUnsent(text.value);
     grow();
 }
 
@@ -480,6 +497,12 @@ watch(
 );
 
 onMounted(() => {
+    try {
+        text.value = sessionStorage.getItem(UNSENT_KEY) ?? text.value;
+    } catch {
+        // no storage
+    }
+
     window.visualViewport?.addEventListener('resize', fitToKeyboard);
     window.visualViewport?.addEventListener('scroll', fitToKeyboard);
     window.addEventListener('resize', fitToKeyboard);

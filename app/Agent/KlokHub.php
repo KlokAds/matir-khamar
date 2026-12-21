@@ -50,8 +50,8 @@ class KlokHub
                 ->post(rtrim((string) config('khamar.agent.url'), '/').'/api/app-agent/turns', $this->body($turn, $plainToken, $user, $question));
         } catch (ConnectionException) {
             return [
-                'why' => __('Klok-এর সার্ভারে পৌঁছানো গেল না।'),
-                'fix' => __('একটু পরে আবার পাঠান। বারবার হলে Klok চালু আছে কি না দেখুন (hub.klokads.com)।'),
+                'why' => __('মোমোর সার্ভারে পৌঁছানো গেল না।'),
+                'fix' => __('একটু পরে আবার পাঠান। বারবার হলে অ্যাডমিনকে জানান।'),
             ];
         }
 
@@ -62,7 +62,7 @@ class KlokHub
         $error = $response->json('error');
 
         return [
-            'why' => is_array($error) && isset($error['why']) ? (string) $error['why'] : __('Klok প্রশ্নটি নিল না (:status)।', ['status' => $response->status()]),
+            'why' => is_array($error) && isset($error['why']) ? (string) $error['why'] : __('মোমো প্রশ্নটি নিতে পারল না (:status)।', ['status' => $response->status()]),
             'fix' => is_array($error) && isset($error['fix']) ? (string) $error['fix'] : __('একটু পরে আবার পাঠান। বারবার হলে অ্যাডমিনকে জানান।'),
         ];
     }
@@ -138,6 +138,8 @@ class KlokHub
             ->values()
             ->all();
 
+        $photos = AgentMessage::photosFor($question);
+
         return [
             'turn_id' => $turn->id,
             'scope' => 'khamar',
@@ -151,8 +153,10 @@ class KlokHub
             ],
             'page' => ['path' => $question->page],
             'instructions' => Instructions::for($user, $question->page),
-            'messages' => [...$history, ['role' => 'user', 'text' => self::withReply($question)]],
-            'images' => collect($question->images ?? [])->map(fn (string $path) => [
+            'messages' => [...$history, ['role' => 'user', 'text' => ($photos && ! $question->images
+                ? '(The attached photos are the ones they sent earlier in this chat; read them again for this answer.) '
+                : '').self::withReply($question)]],
+            'images' => collect($photos)->map(fn (string $path) => [
                 'mime' => Storage::disk('local')->mimeType($path) ?: 'image/jpeg',
                 'b64' => base64_encode((string) Storage::disk('local')->get($path)),
             ])->all(),
@@ -195,7 +199,7 @@ class KlokHub
                     'ref' => $problem->id,
                 ]);
         } catch (ConnectionException) {
-            return ['error' => ['why' => __('Klok-এর সার্ভারে পৌঁছানো গেল না।'), 'fix' => __('একটু পরে মোমোকে আবার বলুন।')]];
+            return ['error' => ['why' => __('মোমোর সার্ভারে পৌঁছানো গেল না।'), 'fix' => __('একটু পরে মোমোকে আবার বলুন।')]];
         }
 
         if (! $response->successful()) {
