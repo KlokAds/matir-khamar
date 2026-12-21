@@ -105,6 +105,55 @@ function xsrf(): string {
 }
 
 /** The first problem the server gave, said with its reason; the default when there is none. */
+/*
+ * The hosting's own browser check (Hostinger's CDN answers "Checking your browser before accessing" with a 403
+ * page, not the app). A fetch cannot pass it; opening the page again lets the browser pass it. So on a tap that
+ * met it, keep the typed words (the widget saves them) and open the page again, once a minute at most.
+ */
+const RELOADED_KEY = 'momo-host-check';
+
+async function hostCheck(response: Response): Promise<boolean> {
+    if (
+        response.status !== 403 ||
+        (response.headers.get('content-type') ?? '').includes('json')
+    ) {
+        return false;
+    }
+
+    const page = await response
+        .clone()
+        .text()
+        .catch(() => '');
+
+    if (!/Checking your browser|Just a moment/i.test(page)) {
+        return false;
+    }
+
+    let last = 0;
+
+    try {
+        last = Number(sessionStorage.getItem(RELOADED_KEY) ?? 0);
+        sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
+    } catch {
+        // no storage: still try once
+    }
+
+    if (Date.now() - last < 60_000) {
+        toast.error(
+            t(
+                'হোস্টিং-এর নিরাপত্তা চেক পাতাটি আটকাচ্ছে। একটু পরে পাতাটি নিজে রিফ্রেশ করে আবার পাঠান; লেখা বাক্সেই থাকবে।',
+            ),
+        );
+
+        return true;
+    }
+
+    toast(t('হোস্টিং-এর নিরাপত্তা চেক: পাতাটি আবার খুলছি, তারপর আবার পাঠান।'));
+    window.setTimeout(() => location.reload(), 1200);
+
+    return true;
+}
+
 async function problem(response: Response): Promise<string> {
     try {
         const body = await response.json();
@@ -197,6 +246,10 @@ async function call(
     }
 
     if (!response.ok) {
+        if (method === 'POST' && (await hostCheck(response))) {
+            return false;
+        }
+
         if (method === 'POST') {
             toast.error(await problem(response));
         }

@@ -257,10 +257,15 @@ it('tells a question with no answer as failed, with what to do', function () {
     Http::fake(['hub.test/api/app-agent/turns/*' => Http::response([], 404), 'hub.test/*' => Http::response([], 202)]);
     $this->actingAs($this->manager)->postJson('/agent/messages', ['text' => 'hello'])->assertOk();
 
+    // Opus may take five minutes on a big job: still waiting then.
     Date::setTestNow(now()->addMinutes(5));
+    expect($this->actingAs($this->manager)->getJson('/agent/chat')->assertOk()->json('waiting'))->toBeTrue();
+
+    Date::setTestNow(now()->addMinutes(2));
     $state = $this->actingAs($this->manager)->getJson('/agent/chat')->assertOk()->json();
 
-    expect($state['waiting'])->toBeFalse()->and(end($state['messages'])['text'])->toContain('আবার পাঠান');
+    expect($state['waiting'])->toBeFalse()->and(end($state['messages'])['text'])->toContain('মোমো সময়মতো উত্তর দিতে পারেনি')
+        ->and(end($state['messages'])['text'])->not->toContain('Klok');
 });
 
 it('keeps a sent photo for the person and attaches it to the entry the slip books', function () {
@@ -281,6 +286,26 @@ it('keeps a sent photo for the person and attaches it to the entry the slip book
     $message = AgentMessage::query()->where('role', 'user')->firstOrFail();
     $this->actingAs($this->manager)->get("/agent/images/{$message->id}/0")->assertOk();
     $this->actingAs($this->owner)->get("/agent/images/{$message->id}/0")->assertNotFound();
+});
+
+it('shows the memo again on a follow-up and attaches it to the slip made then', function () {
+    $this->actingAs($this->manager)->post('/agent/messages', [
+        'text' => 'ei memo ta likho',
+        'images' => [UploadedFile::fake()->image('memo.jpg', 800, 600), UploadedFile::fake()->image('memo2.jpg', 800, 600)],
+    ], ['Accept' => 'application/json'])->assertOk();
+    ($this->answer)(AgentTurn::query()->firstOrFail(), ['reply' => 'নগদে, না বাকিতে?'])->assertOk();
+
+    // The follow-up has no photo of its own, yet Momo gets the memo again and is told so.
+    [$turn, $token] = ($this->ask)($this->manager, 'nogode');
+    $body = end($this->sent);
+    expect($body['images'])->toHaveCount(2)
+        ->and(collect($body['messages'])->last()['text'])->toStartWith('(The attached photos are the ones they sent earlier');
+
+    $draftId = ($this->tool)($token, 'add_entry', ($this->expense)())->json('result.structuredContent.draft_id');
+    ($this->answer)($turn, ['reply' => 'স্লিপ', 'drafts' => [$draftId]])->assertOk();
+    $this->actingAs($this->manager)->postJson("/agent/drafts/{$draftId}/confirm")->assertOk();
+
+    expect(JournalEntry::query()->where('agent_draft_id', $draftId)->firstOrFail()->attachments)->toHaveCount(2);
 });
 
 it('gives no chat to an investor-only login', function () {

@@ -478,7 +478,7 @@ class AgentController extends Controller
     private function settleLateTurn(User $user, KlokHub $hub): void
     {
         $late = AgentTurn::query()->where('user_id', $user->id)->where('status', 'queued')
-            ->where('created_at', '<', now()->subSeconds((int) config('khamar.agent.answer_seconds', 180)))
+            ->where('created_at', '<', now()->subSeconds((int) config('khamar.agent.answer_seconds', 360)))
             ->get();
 
         foreach ($late as $turn) {
@@ -491,8 +491,8 @@ class AgentController extends Controller
             }
 
             $this->applyAnswer($turn, ['status' => 'failed', 'error' => [
-                'why' => __('Klok সময়মতো উত্তর দেয়নি।'),
-                'fix' => __('প্রশ্নটি আবার পাঠান। বারবার হলে Klok-এর AI লগইন ঠিক আছে কি না দেখুন (klok app list)।'),
+                'why' => __('মোমো সময়মতো উত্তর দিতে পারেনি।'),
+                'fix' => __('প্রশ্নটি আবার পাঠান। অনেক ছবি বা লম্বা তালিকা হলে কয়েক ভাগে পাঠান।'),
             ]]);
         }
     }
@@ -513,7 +513,7 @@ class AgentController extends Controller
     {
         $question = AgentMessage::query()->where('turn_id', $draft->turn_id)->where('role', 'user')->first();
 
-        foreach ($question->images ?? [] as $i => $path) {
+        foreach ($question ? AgentMessage::photosFor($question) : [] as $i => $path) {
             if (! Storage::disk('local')->exists($path)) {
                 continue;
             }

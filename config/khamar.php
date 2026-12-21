@@ -53,8 +53,9 @@ return [
         'key' => env('KLOK_APP_KEY'),
         // This app's MCP address the hub's AI reads through (default: this site's /mcp).
         'mcp_url' => env('KLOK_APP_MCP_URL'),
-        // A question with no answer after this long is told as failed, with why and what to do.
-        'answer_seconds' => (int) env('KLOK_APP_ANSWER_SECONDS', 180),
+        // A question with no answer after this long is told as failed, with why and what to do. Momo runs on Opus
+        // (owner 21 Dec), which the hub gives 330 s for a big job (photos of several memo pages), so wait a bit longer.
+        'answer_seconds' => (int) env('KLOK_APP_ANSWER_SECONDS', 360),
     ],
 
 ];

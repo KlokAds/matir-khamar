@@ -37,6 +37,26 @@ class AgentMessage extends Model
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * The memo photos a question is about: its own, or else the latest ones sent earlier in this chat (at most four),
+     * so a follow-up ("ha, nogode") still sees the memo and the slip it books still gets it attached (owner 21 Dec:
+     * "memo to attached rakhte hobe", "amake bar bar hat e likhe dite hobe?").
+     *
+     * @return list<string> stored paths, oldest first
+     */
+    public static function photosFor(self $question, int $max = 4): array
+    {
+        if ($question->images) {
+            return array_slice($question->images, 0, $max);
+        }
+
+        $earlier = static::query()->where('user_id', $question->user_id)->where('conversation', $question->conversation)
+            ->where('role', 'user')->where('id', '<', $question->id)->whereNotNull('images')
+            ->where('created_at', '>=', now()->subDay())->latest('id')->first();
+
+        return $earlier ? array_slice($earlier->images ?? [], 0, $max) : [];
+    }
+
     /** The conversation the user is in now (a new one starts with "নতুন কথা"). */
     public static function currentConversation(User $user): int
     {
