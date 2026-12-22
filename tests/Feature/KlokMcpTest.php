@@ -155,6 +155,28 @@ it('lists cost centers, accounts and parties', function () {
 
     expect(($this->ok)('list_parties', ['q' => 'রহিম'])['parties'][0]['name'])->toBe('রহিম দুধওয়ালা');
 });
+it('gives a money place its balance with the right sign, as the money page and period_summary show it', function () {
+    // Owner 22 Dec, bug report #1: Momo said cash was -৳22,982 when the money page shows ৳22,982.
+    $cashId = ($this->account)('1100')->id;
+    ($this->ok)('add_entry', [
+        'form' => 'income', 'date' => '2026-11-17', 'settle' => 'money', 'money_account_id' => $cashId,
+        'lines' => [['account_id' => ($this->account)('4100')->id, 'cost_center_id' => ($this->center)('GAVI')->id, 'amount' => 5000]],
+    ]);
+    ($this->ok)('add_entry', ($this->expense)());
+
+    $cash = collect(($this->ok)('list_accounts', ['kind' => 'money'])['money'])->firstWhere('id', $cashId);
+    expect($cash['balance'])->toEqual(3750);
+
+    $page = collect($this->actingAs($this->owner)->get('/money')->assertOk()->inertiaProps('places'))->firstWhere('id', $cashId);
+    expect($page['balance'] / 100)->toEqual($cash['balance']);
+
+    $atEnd = collect(($this->ok)('period_summary', ['period' => 'all'])['money_at_end'])->firstWhere('name', $cash['name']);
+    expect($atEnd['amount'])->toEqual($cash['balance']);
+
+    // Cash spent beyond what came in shows below zero, as on the money page.
+    ($this->ok)('add_entry', ($this->expense)(['lines' => [['account_id' => ($this->account)('5400')->id, 'cost_center_id' => ($this->center)('SHADHARON')->id, 'amount' => 6000]]]));
+    expect(collect(($this->ok)('list_accounts', ['kind' => 'all'])['money'])->firstWhere('id', $cashId)['balance'])->toEqual(-2250);
+});
 
 it('lists and finds entries by date, category and text', function () {
     ($this->ok)('add_entry', ($this->expense)());
