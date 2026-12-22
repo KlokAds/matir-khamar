@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import {
     Camera,
+    ChevronDown,
     CircleCheck,
     CircleX,
     LoaderCircle,
@@ -34,6 +35,7 @@ import { ask } from '@/lib/dialog';
 import { t } from '@/lib/i18n';
 import { day, qty, taka } from '@/lib/khamar';
 import MomoIcon from '@/components/MomoIcon.vue';
+import { groupLines, shareLabel } from '@/lib/split';
 
 /**
  * The AI button at the bottom right of every page and its chat, like a site chat box: tap to
@@ -95,6 +97,13 @@ function mainLines(draft: AgentDraft): AgentLine[] {
 
     return (draft.preview.lines ?? []).filter((l) => l[side] !== undefined);
 }
+
+/** A cost split over the cows is one row with its shares folded under it, as on the voucher. */
+function slipGroups(draft: AgentDraft) {
+    return groupLines(mainLines(draft));
+}
+
+const slipOpen = ref<Record<string, boolean>>({});
 
 function otherSide(draft: AgentDraft): string {
     const side = mainSide(draft) === 'debit' ? 'credit' : 'debit';
@@ -920,31 +929,111 @@ onMounted(() => {
                                             : agent.drafts[id].preview.message
                                     }}
                                 </p>
-                                <ul class="my-1 space-y-0.5">
+                                <ul class="my-1 space-y-1">
                                     <li
-                                        v-for="(line, li) in mainLines(
+                                        v-for="group in slipGroups(
                                             agent.drafts[id],
                                         )"
-                                        :key="li"
-                                        class="flex justify-between gap-3"
+                                        :key="group.key"
                                     >
-                                        <span class="min-w-0"
-                                            >{{ plainAccount(line.account)
-                                            }}<span
-                                                v-if="line.cost_center"
-                                                class="text-muted-foreground"
+                                        <div class="flex justify-between gap-3">
+                                            <span class="min-w-0"
+                                                >{{ plainAccount(group.account)
+                                                }}<span
+                                                    v-if="
+                                                        group.lines.length ===
+                                                            1 &&
+                                                        group.lines[0]
+                                                            .cost_center
+                                                    "
+                                                    class="text-muted-foreground"
+                                                >
+                                                    ·
+                                                    {{
+                                                        group.lines[0]
+                                                            .cost_center
+                                                    }}</span
+                                                ><span
+                                                    v-if="group.note"
+                                                    class="block text-xs text-muted-foreground"
+                                                    >{{ group.note }}</span
+                                                ></span
                                             >
-                                                · {{ line.cost_center }}</span
-                                            ><span
-                                                v-if="line.memo"
-                                                class="block text-xs text-muted-foreground"
-                                                >{{ line.memo }}</span
-                                            ></span
-                                        >
-                                        <span
-                                            class="shrink-0 font-semibold whitespace-nowrap tabular-nums"
-                                            >{{ money(lineAmount(line)) }}</span
-                                        >
+                                            <span
+                                                class="shrink-0 font-semibold whitespace-nowrap tabular-nums"
+                                                >{{ money(group.total) }}</span
+                                            >
+                                        </div>
+                                        <template v-if="group.lines.length > 1">
+                                            <button
+                                                type="button"
+                                                class="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-primary"
+                                                :aria-expanded="
+                                                    !!slipOpen[id + group.key]
+                                                "
+                                                @click="
+                                                    slipOpen[id + group.key] =
+                                                        !slipOpen[
+                                                            id + group.key
+                                                        ]
+                                                "
+                                            >
+                                                {{
+                                                    shareLabel(group, money)
+                                                        .what
+                                                }}<template
+                                                    v-if="
+                                                        shareLabel(group, money)
+                                                            .each
+                                                    "
+                                                >
+                                                    ·
+                                                    {{
+                                                        shareLabel(group, money)
+                                                            .each
+                                                    }}</template
+                                                >
+                                                <ChevronDown
+                                                    class="size-3.5 transition-transform"
+                                                    :class="
+                                                        slipOpen[id + group.key]
+                                                            ? 'rotate-180'
+                                                            : ''
+                                                    "
+                                                />
+                                            </button>
+                                            <ul
+                                                v-if="slipOpen[id + group.key]"
+                                                class="mt-0.5 space-y-0.5 border-l-2 border-border pl-2 text-xs text-muted-foreground"
+                                            >
+                                                <li
+                                                    v-for="(
+                                                        line, li
+                                                    ) in group.lines"
+                                                    :key="li"
+                                                    class="flex justify-between gap-3"
+                                                >
+                                                    <span class="min-w-0">{{
+                                                        [
+                                                            line.animal,
+                                                            line.cost_center,
+                                                        ]
+                                                            .filter(Boolean)
+                                                            .join(' · ')
+                                                    }}</span>
+                                                    <span
+                                                        class="shrink-0 tabular-nums"
+                                                        >{{
+                                                            money(
+                                                                lineAmount(
+                                                                    line,
+                                                                ),
+                                                            )
+                                                        }}</span
+                                                    >
+                                                </li>
+                                            </ul>
+                                        </template>
                                     </li>
                                 </ul>
                                 <p class="text-xs text-muted-foreground">
@@ -1021,7 +1110,7 @@ onMounted(() => {
 
                                 <div
                                     v-if="agent.drafts[id].status === 'pending'"
-                                    class="mt-2 flex gap-2"
+                                    class="mt-2 flex flex-wrap gap-2"
                                 >
                                     <button
                                         type="button"
@@ -1065,7 +1154,7 @@ onMounted(() => {
 
                                 <div
                                     v-if="agent.drafts[id].status === 'saved'"
-                                    class="mt-2 flex gap-2"
+                                    class="mt-2 flex flex-wrap gap-2"
                                 >
                                     <Link
                                         v-if="agent.drafts[id].link"
@@ -1405,6 +1494,7 @@ onMounted(() => {
 }
 
 .slip-btn {
-    @apply flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold disabled:opacity-60;
+    /* One line always (owner 22 Dec, "design wrong": "খাতায় দেখুন" broke over two lines); a narrow chat puts the buttons one under the other instead. */
+    @apply flex min-h-10 min-w-fit items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold whitespace-nowrap disabled:opacity-60;
 }
 </style>

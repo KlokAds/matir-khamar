@@ -34,6 +34,7 @@ const props = defineProps<{
         total: number;
     };
     filters: Record<string, string | undefined>;
+    hiddenCancelled: number;
     types: Record<string, string>;
     centers: Center[];
 }>();
@@ -47,7 +48,14 @@ const filter = reactive({
     center: props.filters.center ?? '',
     from: props.filters.from ?? '',
     to: props.filters.to ?? '',
+    cancelled: props.filters.cancelled ?? '',
 });
+
+/** Cancelled entries and their reversals are hidden unless asked for; nothing is deleted. */
+function showCancelled(show: boolean) {
+    filter.cancelled = show ? '1' : '';
+    apply();
+}
 
 function apply() {
     const query = Object.fromEntries(
@@ -120,6 +128,38 @@ function apply() {
                 <Button type="submit" class="h-10">{{ t('খুঁজুন') }}</Button>
             </div>
         </form>
+
+        <p
+            v-if="hiddenCancelled > 0"
+            class="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
+        >
+            {{
+                t(
+                    'বাতিল করা :nটি এন্ট্রি (বাতিল আর তার উল্টো এন্ট্রি) লুকানো আছে। খাতা থেকে মোছা হয়নি, হিসাবে এগুলোর যোগফল শূন্য।',
+                    { n: hiddenCancelled },
+                )
+            }}
+            <button
+                type="button"
+                class="font-medium text-primary underline underline-offset-2"
+                @click="showCancelled(true)"
+            >
+                {{ t('দেখুন') }}
+            </button>
+        </p>
+        <p
+            v-else-if="filter.cancelled === '1'"
+            class="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
+        >
+            {{ t('বাতিল করা এন্ট্রিগুলোও দেখানো হচ্ছে।') }}
+            <button
+                type="button"
+                class="font-medium text-primary underline underline-offset-2"
+                @click="showCancelled(false)"
+            >
+                {{ t('লুকান') }}
+            </button>
+        </p>
 
         <div class="overflow-x-auto rounded-xl border border-border bg-card">
             <table class="w-full min-w-[720px] text-sm">

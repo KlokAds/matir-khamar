@@ -244,5 +244,8 @@
     "তালিকায় না থাকলে তালিকার নিচে “নতুন যোগ করুন” চাপুন": "Not in the list? Tap “Add new” at the bottom of it",
     ":nটি গরুতে ভাগ": "Split over :n cows",
     ":n ভাগে": "Split :n ways",
-    "প্রতিটি :each": ":each each"
+    "প্রতিটি :each": ":each each",
+    "বাতিল করা :nটি এন্ট্রি (বাতিল আর তার উল্টো এন্ট্রি) লুকানো আছে। খাতা থেকে মোছা হয়নি, হিসাবে এগুলোর যোগফল শূন্য।": ":n cancelled entries (each cancelled entry and its reversal) are hidden. They are not deleted from the books, and together they add up to zero.",
+    "বাতিল করা এন্ট্রিগুলোও দেখানো হচ্ছে।": "Cancelled entries are shown too.",
+    "লুকান": "Hide"
 }

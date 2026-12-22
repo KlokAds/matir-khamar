@@ -10,6 +10,8 @@ import DateField from '@/components/khamar/DateField.vue';
 import { Input } from '@/components/ui/input';
 import { t } from '@/lib/i18n';
 import { day, taka, today, useCan } from '@/lib/khamar';
+import { groupLines, shareLabel } from '@/lib/split';
+import type { SplitGroup } from '@/lib/split';
 
 const props = defineProps<{
     entry: {
@@ -74,100 +76,18 @@ const totalCredit = computed(() =>
 );
 
 type Line = (typeof props.entry.lines)[number];
-type Group = {
-    key: string;
-    account: string;
-    side: 'debit' | 'credit';
-    items: string[];
-    budget: string | null;
-    lines: Line[];
-    total: number;
-};
-
-/** A line's note without the animal tag that ends each share of a split ("... — G-01"). */
-function stem(line: Line): string {
-    const memo = line.memo ?? '';
-    const tail = line.animal ? ` — ${line.animal}` : null;
-
-    return tail && memo.endsWith(tail) ? memo.slice(0, -tail.length) : memo;
-}
-
-/** Split "ভুট্টা ২,১০০, সয়াবিন ১,৪৪০ (x, y)" into its items, never inside brackets or numbers. */
-function items(text: string): string[] {
-    const out: string[] = [];
-    let depth = 0;
-    let start = 0;
-
-    for (let i = 0; i < text.length; i++) {
-        const ch = text[i];
-
-        if (ch === '(') {
-            depth++;
-        } else if (ch === ')') {
-            depth = Math.max(0, depth - 1);
-        } else if (
-            (ch === ',' || ch === ';') &&
-            depth === 0 &&
-            text[i + 1] === ' '
-        ) {
-            out.push(text.slice(start, i).trim());
-            start = i + 1;
-        }
-    }
-
-    out.push(text.slice(start).trim());
-
-    return out.filter(Boolean);
-}
 
 /**
  * One row per account and note: a cost split over five cows is one line of the voucher with
  * its five shares folded under it, so the voucher reads like the memo it came from.
  */
-const groups = computed<Group[]>(() => {
-    const byKey = new Map<string, Group>();
-
-    for (const line of props.entry.lines) {
-        const side = line.debit ? 'debit' : 'credit';
-        const note = stem(line);
-        const key = [side, line.account, note, line.budget_head ?? ''].join(
-            '|',
-        );
-        const group = byKey.get(key) ?? {
-            key,
-            account: line.account,
-            side,
-            items: items(note),
-            budget: line.budget_head,
-            lines: [],
-            total: 0,
-        };
-
-        group.lines.push(line);
-        group.total += line.debit || line.credit;
-        byKey.set(key, group);
-    }
-
-    return [...byKey.values()];
-});
+const groups = computed(() =>
+    groupLines(props.entry.lines, (line) => line.budget_head ?? ''),
+);
+const share = (group: SplitGroup<Line>) => shareLabel(group, taka);
 
 const open = ref<Record<string, boolean>>({});
 const toggle = (key: string) => (open.value[key] = !open.value[key]);
-
-function shareLabel(group: Group): { what: string; each: string | null } {
-    const n = group.lines.length;
-    const first = group.lines[0].debit || group.lines[0].credit;
-    const same = group.lines.every(
-        (line) => (line.debit || line.credit) === first,
-    );
-
-    return {
-        what: group.lines.every((line) => line.animal)
-            ? t(':nটি গরুতে ভাগ', { n })
-            : t(':n ভাগে', { n }),
-        each: same ? t('প্রতিটি :each', { each: taka(first) }) : null,
-    };
-}
 
 const where = (line: Line) =>
     [
@@ -335,12 +255,13 @@ function pick(files: File[]) {
                                             {{ group.items[0] }}
                                         </p>
                                         <p
-                                            v-if="group.budget"
+                                            v-if="group.lines[0].budget_head"
                                             class="mt-0.5 text-xs text-muted-foreground"
                                         >
                                             {{
                                                 t('বাজেট :head', {
-                                                    head: group.budget,
+                                                    head: group.lines[0]
+                                                        .budget_head,
                                                 })
                                             }}
                                         </p>
@@ -357,16 +278,14 @@ function pick(files: File[]) {
                                                 <span
                                                     class="font-medium whitespace-nowrap"
                                                     >{{
-                                                        shareLabel(group).what
+                                                        share(group).what
                                                     }}</span
                                                 >
                                                 <span
-                                                    v-if="
-                                                        shareLabel(group).each
-                                                    "
+                                                    v-if="share(group).each"
                                                     class="num whitespace-nowrap text-muted-foreground"
                                                     >{{
-                                                        shareLabel(group).each
+                                                        share(group).each
                                                     }}</span
                                                 >
                                             </span>

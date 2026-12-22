@@ -198,3 +198,28 @@ it('records the land grass came from and how many animals it fed', function () {
         ->and($row['used'][0]['animals'])->toEqual(4.0)
         ->and($row['used'][0]['per_animal_day'])->toEqual(20.0);
 });
+
+it('hides a cancelled entry and its reversal from the khata until asked, deleting nothing', function () {
+    // Owner 22 Dec: "zegulo batil segulo ekbare remove kore dao oguchalo lage".
+    $owner = User::factory()->create(['role' => Role::Admin]);
+    $this->actingAs($owner);
+    $ledger = app(Ledger::class);
+    $lines = fn (int $taka) => [
+        ['account_id' => Account::byCode('5400')->id, 'cost_center_id' => CostCenter::query()->where('code', 'SHADHARON')->value('id'), 'debit' => $taka * 100],
+        ['account_id' => Account::byCode('1100')->id, 'credit' => $taka * 100],
+    ];
+    $kept = $ledger->post('expense', '2026-11-10', 'বিদ্যুৎ বিল', $lines(500));
+    $wrong = $ledger->post('expense', '2026-11-11', 'ভুল অঙ্ক', $lines(900));
+    $reversal = $ledger->reverse($wrong, '2026-11-11', 'টাকার অঙ্ক ভুল');
+
+    $this->get('/entries')->assertOk()->assertInertia(fn ($page) => $page
+        ->where('entries.total', 1)
+        ->where('entries.data.0.number', $kept->number)
+        ->where('hiddenCancelled', 2));
+
+    $this->get('/entries?cancelled=1')->assertOk()->assertInertia(fn ($page) => $page
+        ->where('entries.total', 3)
+        ->where('hiddenCancelled', 0));
+
+    expect(JournalEntry::query()->whereKey([$wrong->id, $reversal->id])->count())->toBe(2);
+});

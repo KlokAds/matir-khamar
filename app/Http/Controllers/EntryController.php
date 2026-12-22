@@ -57,9 +57,10 @@ class EntryController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'center' => ['nullable', 'exists:cost_centers,id'],
             'party' => ['nullable', 'exists:parties,id'],
+            'cancelled' => ['nullable', 'in:1'],
         ]);
 
-        $entries = JournalEntry::query()
+        $base = JournalEntry::query()
             ->with(['lines:id,journal_entry_id,debit', 'creator:id,name'])
             ->withCount('attachments')
             ->when($filters['type'] ?? null, fn ($query, $type) => $query->where('type', $type))
@@ -70,7 +71,17 @@ class EntryController extends Controller
             ->when($filters['center'] ?? null, function ($query, $centerId) {
                 $ids = CostCenter::query()->findOrFail((int) $centerId)->descendantIds();
                 $query->whereHas('lines', fn ($lines) => $lines->whereIn('cost_center_id', $ids));
-            })
+            });
+
+        // A cancelled entry and the reversal that cancels it add up to nothing, so the khata hides
+        // both unless asked (owner 22 Dec: "zegulo batil segulo ekbare remove kore dao oguchalo lage").
+        // Nothing is deleted: they stay in the books, the audit log and every report.
+        $cancelled = fn ($query) => $query->whereNotNull('reversed_by_id')->orWhereNotNull('reversal_of_id');
+        $showCancelled = ($filters['cancelled'] ?? null) === '1' || ($filters['type'] ?? null) === 'reversal';
+        $hiddenCancelled = $showCancelled ? 0 : (clone $base)->where($cancelled)->count();
+
+        $entries = $base
+            ->when(! $showCancelled, fn ($query) => $query->whereNull('reversed_by_id')->whereNull('reversal_of_id'))
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->paginate(30)
@@ -92,6 +103,7 @@ class EntryController extends Controller
         return Inertia::render('entries/Index', [
             'entries' => $entries,
             'filters' => $filters,
+            'hiddenCancelled' => $hiddenCancelled,
             'types' => Tr::all(JournalEntry::TYPES),
             'centers' => Lookups::centers(false),
         ]);
