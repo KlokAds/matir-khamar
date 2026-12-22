@@ -3,7 +3,6 @@
 namespace App\Mcp\Tools;
 
 use App\Models\Account;
-use App\Models\JournalLine;
 use App\Models\User;
 use App\Support\Lookups;
 use App\Support\Tr;
@@ -32,29 +31,14 @@ class ListAccounts extends KlokTool
         $kind = $request->validate(['kind' => ['nullable', 'in:all,expense,income,money']])['kind'] ?? 'all';
         $row = fn (Account $account) => ['id' => $account->id, 'code' => $account->code, 'name' => $account->name];
 
-        $money = null;
-
-        if (in_array($kind, ['all', 'money'], true)) {
-            // A money place's balance is money in minus money out, worked out exactly as the money
-            // page (/money) and period_summary do, so Momo never tells a different figure.
-            $places = array_values(Lookups::moneyAccounts());
-            $nets = JournalLine::query()->toBase()
-                ->whereIn('account_id', array_map(fn (Account $account) => $account->id, $places))
-                ->groupBy('account_id')
-                ->selectRaw('account_id, SUM(debit) - SUM(credit) as net')
-                ->pluck('net', 'account_id');
-
-            $money = array_map(fn (Account $account) => [
-                ...$row($account),
-                'place' => Tr::get(Account::MONEY_PLACES[$account->subtype] ?? (string) $account->subtype),
-                'balance' => $this->taka((int) ($nets[$account->id] ?? 0)),
-            ], $places);
-        }
-
         return array_filter([
             'expense' => in_array($kind, ['all', 'expense'], true) ? array_map($row, array_values(Lookups::accounts('expense'))) : null,
             'income' => in_array($kind, ['all', 'income'], true) ? array_map($row, array_values(Lookups::accounts('income'))) : null,
-            'money' => $money,
+            'money' => in_array($kind, ['all', 'money'], true) ? array_map(fn (Account $account) => [
+                ...$row($account),
+                'place' => Tr::get(Account::MONEY_PLACES[$account->subtype] ?? (string) $account->subtype),
+                'balance' => $this->taka($account->balance()),
+            ], array_values(Lookups::moneyAccounts())) : null,
         ], fn ($v) => $v !== null);
     }
 }
