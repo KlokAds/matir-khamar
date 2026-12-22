@@ -62,10 +62,10 @@ final class Lookups
             ->all();
     }
 
-    /** @return array<int, Account> id, name, code, subtype */
+    /** @return array<int, Account> id, name, code, type (balance() needs it for the sign), subtype */
     public static function moneyAccounts(): array
     {
-        return Account::query()->money()->orderBy('code')->get(['id', 'name', 'code', 'subtype', 'is_system'])->all();
+        return Account::query()->money()->orderBy('code')->get(['id', 'name', 'code', 'type', 'subtype', 'is_system'])->all();
     }
 
     /** @return array<int, Account> id, name, code, subtype */
