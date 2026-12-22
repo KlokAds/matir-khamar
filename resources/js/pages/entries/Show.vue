@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { FileText, Paperclip, Printer, Undo2 } from '@lucide/vue';
+import { ChevronDown, FileText, Paperclip, Printer, Undo2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import Field from '@/components/khamar/Field.vue';
 import PhotoPicker from '@/components/khamar/PhotoPicker.vue';
@@ -72,6 +72,110 @@ const totalDebit = computed(() =>
 const totalCredit = computed(() =>
     props.entry.lines.reduce((sum, line) => sum + line.credit, 0),
 );
+
+type Line = (typeof props.entry.lines)[number];
+type Group = {
+    key: string;
+    account: string;
+    side: 'debit' | 'credit';
+    items: string[];
+    budget: string | null;
+    lines: Line[];
+    total: number;
+};
+
+/** A line's note without the animal tag that ends each share of a split ("... — G-01"). */
+function stem(line: Line): string {
+    const memo = line.memo ?? '';
+    const tail = line.animal ? ` — ${line.animal}` : null;
+
+    return tail && memo.endsWith(tail) ? memo.slice(0, -tail.length) : memo;
+}
+
+/** Split "ভুট্টা ২,১০০, সয়াবিন ১,৪৪০ (x, y)" into its items, never inside brackets or numbers. */
+function items(text: string): string[] {
+    const out: string[] = [];
+    let depth = 0;
+    let start = 0;
+
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+
+        if (ch === '(') {
+            depth++;
+        } else if (ch === ')') {
+            depth = Math.max(0, depth - 1);
+        } else if (
+            (ch === ',' || ch === ';') &&
+            depth === 0 &&
+            text[i + 1] === ' '
+        ) {
+            out.push(text.slice(start, i).trim());
+            start = i + 1;
+        }
+    }
+
+    out.push(text.slice(start).trim());
+
+    return out.filter(Boolean);
+}
+
+/**
+ * One row per account and note: a cost split over five cows is one line of the voucher with
+ * its five shares folded under it, so the voucher reads like the memo it came from.
+ */
+const groups = computed<Group[]>(() => {
+    const byKey = new Map<string, Group>();
+
+    for (const line of props.entry.lines) {
+        const side = line.debit ? 'debit' : 'credit';
+        const note = stem(line);
+        const key = [side, line.account, note, line.budget_head ?? ''].join(
+            '|',
+        );
+        const group = byKey.get(key) ?? {
+            key,
+            account: line.account,
+            side,
+            items: items(note),
+            budget: line.budget_head,
+            lines: [],
+            total: 0,
+        };
+
+        group.lines.push(line);
+        group.total += line.debit || line.credit;
+        byKey.set(key, group);
+    }
+
+    return [...byKey.values()];
+});
+
+const open = ref<Record<string, boolean>>({});
+const toggle = (key: string) => (open.value[key] = !open.value[key]);
+
+function shareLabel(group: Group): { what: string; each: string | null } {
+    const n = group.lines.length;
+    const first = group.lines[0].debit || group.lines[0].credit;
+    const same = group.lines.every(
+        (line) => (line.debit || line.credit) === first,
+    );
+
+    return {
+        what: group.lines.every((line) => line.animal)
+            ? t(':nটি গরুতে ভাগ', { n })
+            : t(':n ভাগে', { n }),
+        each: same ? t('প্রতিটি :each', { each: taka(first) }) : null,
+    };
+}
+
+const where = (line: Line) =>
+    [
+        line.animal ? t('গরু :tag', { tag: line.animal }) : null,
+        line.center ? t(line.center) : null,
+    ]
+        .filter(Boolean)
+        .join(' · ');
 
 function pick(files: File[]) {
     upload.attachments = files.slice(0, 5);
@@ -206,50 +310,142 @@ function pick(files: File[]) {
                             </tr>
                         </thead>
                         <tbody>
-                            <tr
-                                v-for="line in entry.lines"
-                                :key="line.id"
-                                class="border-b border-border/60"
-                            >
-                                <td class="px-4 py-2.5">
-                                    {{ t(line.account) }}
-                                    <p
-                                        v-if="
-                                            line.memo ||
-                                            line.animal ||
-                                            line.budget_head
-                                        "
-                                        class="text-xs text-muted-foreground"
+                            <template v-for="group in groups" :key="group.key">
+                                <tr class="border-b border-border/60 align-top">
+                                    <td class="px-4 py-3">
+                                        <p class="font-medium">
+                                            {{ t(group.account) }}
+                                        </p>
+                                        <ul
+                                            v-if="group.items.length > 1"
+                                            class="mt-1.5 flex flex-wrap gap-1.5"
+                                        >
+                                            <li
+                                                v-for="(item, i) in group.items"
+                                                :key="i"
+                                                class="rounded-md bg-muted px-2 py-0.5 text-xs text-foreground/80"
+                                            >
+                                                {{ item }}
+                                            </li>
+                                        </ul>
+                                        <p
+                                            v-else-if="group.items.length"
+                                            class="mt-0.5 text-xs text-muted-foreground"
+                                        >
+                                            {{ group.items[0] }}
+                                        </p>
+                                        <p
+                                            v-if="group.budget"
+                                            class="mt-0.5 text-xs text-muted-foreground"
+                                        >
+                                            {{
+                                                t('বাজেট :head', {
+                                                    head: group.budget,
+                                                })
+                                            }}
+                                        </p>
+                                    </td>
+                                    <td class="px-4 py-3 text-muted-foreground">
+                                        <button
+                                            v-if="group.lines.length > 1"
+                                            type="button"
+                                            class="inline-flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-accent print:border-0 print:p-0"
+                                            :aria-expanded="!!open[group.key]"
+                                            @click="toggle(group.key)"
+                                        >
+                                            <span class="flex flex-col">
+                                                <span
+                                                    class="font-medium whitespace-nowrap"
+                                                    >{{
+                                                        shareLabel(group).what
+                                                    }}</span
+                                                >
+                                                <span
+                                                    v-if="
+                                                        shareLabel(group).each
+                                                    "
+                                                    class="num whitespace-nowrap text-muted-foreground"
+                                                    >{{
+                                                        shareLabel(group).each
+                                                    }}</span
+                                                >
+                                            </span>
+                                            <ChevronDown
+                                                class="size-3.5 shrink-0 transition-transform print:hidden"
+                                                :class="
+                                                    open[group.key]
+                                                        ? 'rotate-180'
+                                                        : ''
+                                                "
+                                            />
+                                        </button>
+                                        <span v-else>{{
+                                            where(group.lines[0]) || '—'
+                                        }}</span>
+                                    </td>
+                                    <td
+                                        class="num px-4 py-3 text-right font-medium"
                                     >
                                         {{
-                                            [
-                                                line.memo,
+                                            group.side === 'debit'
+                                                ? taka(group.total)
+                                                : ''
+                                        }}
+                                    </td>
+                                    <td
+                                        class="num px-4 py-3 text-right font-medium"
+                                    >
+                                        {{
+                                            group.side === 'credit'
+                                                ? taka(group.total)
+                                                : ''
+                                        }}
+                                    </td>
+                                </tr>
+                                <template v-if="group.lines.length > 1">
+                                    <tr
+                                        v-for="line in group.lines"
+                                        :key="line.id"
+                                        class="border-b border-border/40 bg-muted/30 text-xs text-muted-foreground"
+                                        :class="
+                                            open[group.key]
+                                                ? ''
+                                                : 'hidden print:table-row'
+                                        "
+                                    >
+                                        <td class="py-1.5 pr-4 pl-8">
+                                            {{
                                                 line.animal
                                                     ? t('গরু :tag', {
                                                           tag: line.animal,
                                                       })
-                                                    : null,
-                                                line.budget_head
-                                                    ? t('বাজেট :head', {
-                                                          head: line.budget_head,
-                                                      })
-                                                    : null,
-                                            ]
-                                                .filter(Boolean)
-                                                .join(' · ')
-                                        }}
-                                    </p>
-                                </td>
-                                <td class="px-4 py-2.5 text-muted-foreground">
-                                    {{ line.center ? t(line.center) : '—' }}
-                                </td>
-                                <td class="num px-4 py-2.5 text-right">
-                                    {{ line.debit ? taka(line.debit) : '' }}
-                                </td>
-                                <td class="num px-4 py-2.5 text-right">
-                                    {{ line.credit ? taka(line.credit) : '' }}
-                                </td>
-                            </tr>
+                                                    : ''
+                                            }}
+                                        </td>
+                                        <td class="px-4 py-1.5">
+                                            {{
+                                                line.center
+                                                    ? t(line.center)
+                                                    : '—'
+                                            }}
+                                        </td>
+                                        <td class="num px-4 py-1.5 text-right">
+                                            {{
+                                                line.debit
+                                                    ? taka(line.debit)
+                                                    : ''
+                                            }}
+                                        </td>
+                                        <td class="num px-4 py-1.5 text-right">
+                                            {{
+                                                line.credit
+                                                    ? taka(line.credit)
+                                                    : ''
+                                            }}
+                                        </td>
+                                    </tr>
+                                </template>
+                            </template>
                         </tbody>
                         <tfoot>
                             <tr class="font-semibold">
